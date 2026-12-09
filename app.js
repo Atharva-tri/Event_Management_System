@@ -7,7 +7,7 @@ const { MongoStore } = require('connect-mongo');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
-const { requireAuth } = require('./middleware/authMiddleware');
+const dashboardRoutes = require('./routes/dashboardRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -64,13 +64,7 @@ app.get('/', (_req, res) => {
 });
 
 app.use('/', authRoutes);
-
-// Protected starter dashboard route (expanded in Step 3)
-app.get('/dashboard', requireAuth, (req, res) => {
-  res.render('dashboard/index', {
-    org: req.org,
-  });
-});
+app.use('/dashboard', dashboardRoutes);
 
 app.get('/health', (_req, res) => {
   const readyState = mongoose.connection.readyState;

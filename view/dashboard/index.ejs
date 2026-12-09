@@ -1,6 +1,23 @@
-<%- include('../partials/head', { pageTitle: 'Dashboard' }) %>
+<%- include('../partials/head', { pageTitle }) %>
 
-<section class="card" style="margin-bottom: 1.5rem;">
+<%
+  function formatDate(d) {
+    return new Date(d).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  function statusBadgeClass(status) {
+    if (status === 'published') return 'badge-success';
+    if (status === 'closed') return 'badge-warning';
+    if (status === 'cancelled') return 'badge-danger';
+    return 'badge-neutral';
+  }
+%>
+
+<section class="card dashboard-header">
   <div class="org-profile-card">
     <% if (org.logo) { %>
       <img src="<%= org.logo %>" alt="<%= org.name %> logo" class="org-logo-lg" />
@@ -8,23 +25,177 @@
       <div class="org-logo-fallback"><%= org.name.charAt(0).toUpperCase() %></div>
     <% } %>
     <div>
-      <span class="badge badge-success">Authenticated Organization</span>
-      <h1 style="margin: 0.4rem 0 0.25rem; font-size: 1.55rem;"><%= org.name %></h1>
-      <p style="margin: 0; color: var(--color-text-muted);">
+      <span class="badge badge-primary">Organization Dashboard</span>
+      <h1 style="margin: 0.35rem 0 0.2rem; font-size: 1.55rem;"><%= org.name %></h1>
+      <p class="text-muted text-sm" style="margin: 0;">
         <%= org.email %> &bull; <%= org.phone %>
       </p>
-      <% if (org.description) { %>
-        <p style="margin: 0.5rem 0 0; color: var(--color-text-subtle);"><%= org.description %></p>
-      <% } %>
     </div>
+  </div>
+  <div class="actions-row">
+    <a href="/events/new" class="btn btn-primary">+ Create Event</a>
   </div>
 </section>
 
-<section class="card">
-  <h2 style="margin-top: 0;">Organization Dashboard</h2>
-  <p style="color: var(--color-text-muted); margin-bottom: 0;">
-    Authentication and session protection are active. Full event stats, upcoming/past events, and recent registrations will be built in Step 3.
-  </p>
+<section class="grid grid-3" style="margin-bottom: 1.5rem;">
+  <div class="card stat-card">
+    <span class="stat-label">Total Events Created</span>
+    <span class="stat-value"><%= stats.totalEvents %></span>
+    <span class="stat-sub">All drafts, active, closed &amp; past events</span>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Total Active Events</span>
+    <span class="stat-value"><%= stats.totalActiveEvents %></span>
+    <span class="stat-sub">Published upcoming events</span>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Total Registrations</span>
+    <span class="stat-value"><%= stats.totalRegistrations %></span>
+    <span class="stat-sub">Across all organization events</span>
+  </div>
 </section>
+
+<div class="stack-lg">
+  <section class="card">
+    <div class="section-header">
+      <h2>Upcoming Events (<%= upcomingEvents.length %>)</h2>
+      <a href="/events/new" class="btn btn-secondary btn-sm">+ New Event</a>
+    </div>
+
+    <% if (upcomingEvents.length === 0) { %>
+      <div class="empty-state">
+        <p>You don't have any upcoming events yet.</p>
+        <a href="/events/new" class="btn btn-primary btn-sm">Create Your First Event</a>
+      </div>
+    <% } else { %>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Date &amp; Time</th>
+              <th>Mode / Venue</th>
+              <th>Status</th>
+              <th>Registrations</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% upcomingEvents.forEach((ev) => { %>
+              <tr>
+                <td>
+                  <strong><%= ev.name %></strong>
+                  <div class="text-muted text-sm"><%= ev.category %></div>
+                </td>
+                <td>
+                  <div><%= formatDate(ev.date) %></div>
+                  <div class="text-muted text-sm"><%= ev.startTime %> &ndash; <%= ev.endTime %></div>
+                </td>
+                <td>
+                  <span class="badge badge-neutral"><%= ev.mode %></span>
+                  <div class="text-muted text-sm"><%= ev.venue %></div>
+                </td>
+                <td>
+                  <span class="badge <%= statusBadgeClass(ev.status) %>"><%= ev.status %></span>
+                </td>
+                <td><strong><%= ev.registrationCount %></strong></td>
+                <td>
+                  <div class="actions-row">
+                    <a href="/events/<%= ev._id %>/manage" class="btn btn-secondary btn-sm">Manage</a>
+                    <% if (ev.status === 'published') { %>
+                      <a href="/event/<%= ev.slug %>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Public Link</a>
+                    <% } %>
+                  </div>
+                </td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="grid grid-2">
+    <div class="card">
+      <div class="section-header">
+        <h2>Past Events (<%= pastEvents.length %>)</h2>
+      </div>
+
+      <% if (pastEvents.length === 0) { %>
+        <div class="empty-state">
+          <p style="margin-bottom: 0;">No past events yet. Completed events will appear here.</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Date</th>
+                <th>Status</th>
+                <th>Regs</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% pastEvents.forEach((ev) => { %>
+                <tr>
+                  <td><strong><%= ev.name %></strong></td>
+                  <td class="text-muted text-sm"><%= formatDate(ev.date) %></td>
+                  <td><span class="badge <%= statusBadgeClass(ev.status) %>"><%= ev.status %></span></td>
+                  <td><%= ev.registrationCount %></td>
+                  <td>
+                    <a href="/events/<%= ev._id %>/manage" class="btn btn-secondary btn-sm">View</a>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+
+    <div class="card">
+      <div class="section-header">
+        <h2>Recent Registrations (<%= recentRegistrations.length %>)</h2>
+      </div>
+
+      <% if (recentRegistrations.length === 0) { %>
+        <div class="empty-state">
+          <p style="margin-bottom: 0;">No participant registrations yet. Publish an event to start collecting registrations.</p>
+        </div>
+      <% } else { %>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Participant</th>
+                <th>Event</th>
+                <th>Ticket</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% recentRegistrations.forEach((reg) => { %>
+                <tr>
+                  <td>
+                    <strong><%= reg.participantName %></strong>
+                    <div class="text-muted text-sm"><%= reg.participantEmail %></div>
+                  </td>
+                  <td>
+                    <div><%= reg.event ? reg.event.name : 'Event removed' %></div>
+                    <div class="text-muted text-sm"><code><%= reg.registrationId %></code></div>
+                  </td>
+                  <td><span class="badge badge-primary"><%= reg.ticketCategoryName %></span></td>
+                  <td class="text-muted text-sm"><%= formatDate(reg.createdAt) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</div>
 
 <%- include('../partials/footer') %>

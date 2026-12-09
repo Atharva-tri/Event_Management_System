@@ -1,0 +1,114 @@
+const mongoose = require('mongoose');
+
+const eventSchema = new mongoose.Schema(
+  {
+    organization: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Organization',
+      required: true,
+      index: true,
+    },
+    name: {
+      type: String,
+      required: [true, 'Event name is required'],
+      trim: true,
+      minlength: [3, 'Event name must be at least 3 characters'],
+      maxlength: [150, 'Event name cannot exceed 150 characters'],
+    },
+    slug: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+    description: {
+      type: String,
+      required: [true, 'Event description is required'],
+      trim: true,
+    },
+    category: {
+      type: String,
+      required: [true, 'Event category is required'],
+      trim: true,
+    },
+    date: {
+      type: Date,
+      required: [true, 'Event date is required'],
+    },
+    startTime: {
+      type: String,
+      required: [true, 'Start time is required'],
+      trim: true,
+    },
+    endTime: {
+      type: String,
+      required: [true, 'End time is required'],
+      trim: true,
+    },
+    mode: {
+      type: String,
+      enum: ['online', 'offline'],
+      required: [true, 'Event mode is required'],
+      default: 'offline',
+    },
+    venue: {
+      type: String,
+      required: [true, 'Venue or meeting link is required'],
+      trim: true,
+    },
+    organizerDetails: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    contactEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: '',
+    },
+    contactPhone: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    banner: {
+      type: String,
+      default: '',
+    },
+    logo: {
+      type: String,
+      default: '',
+    },
+    status: {
+      type: String,
+      enum: ['draft', 'published', 'closed', 'cancelled'],
+      default: 'draft',
+    },
+    isTakenDown: {
+      type: Boolean,
+      default: false,
+    },
+    maxRegistrations: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    registrationStartDate: {
+      type: Date,
+      default: null,
+    },
+    registrationEndDate: {
+      type: Date,
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+eventSchema.index({ organization: 1, date: 1 });
+
+module.exports = mongoose.model('Event', eventSchema);
