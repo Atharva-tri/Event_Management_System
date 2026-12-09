@@ -1,28 +1,33 @@
 <%- include('partials/head', { pageTitle: 'Home' }) %>
 
 <section class="hero-box">
-  <span class="badge badge-primary">Step 1 Setup Complete</span>
-  <h1>Event Management &amp; Registration Platform</h1>
+  <span class="badge badge-primary">Event Management &amp; Registration</span>
+  <h1>Create Events, Build Landing Pages &amp; Collect Registrations</h1>
   <p>
-    Express, EJS, Mongoose, MongoDB Session Store, Multer uploads, and the shared CSS design system are initialized and running.
+    Launch custom public event pages without writing code, configure ticket categories, and manage every participant from your organization dashboard.
   </p>
   <div class="actions-row">
-    <a href="/health" class="btn btn-primary">Check System Health</a>
+    <% if (currentOrg) { %>
+      <a href="/dashboard" class="btn btn-primary">Go to Dashboard</a>
+    <% } else { %>
+      <a href="/signup" class="btn btn-primary">Register Organization</a>
+      <a href="/login" class="btn btn-secondary">Organization Login</a>
+    <% } %>
   </div>
 </section>
 
 <section class="grid grid-3">
   <div class="card">
-    <h3>Express + EJS</h3>
-    <p>Server-rendered views configured in <code>view/</code> with static assets served from <code>Public/</code>.</p>
+    <h3>Organization Accounts</h3>
+    <p>Secure authentication with hashed passwords, session persistence, and strict server-side ownership checks.</p>
   </div>
   <div class="card">
-    <h3>MongoDB + Sessions</h3>
-    <p>Mongoose database connection and persistent sessions powered by <code>connect-mongo</code>.</p>
+    <h3>Landing Page Builder</h3>
+    <p>Customize sections, colors, fonts, schedules, speakers, and FAQs with a live preview before publishing.</p>
   </div>
   <div class="card">
-    <h3>Local Uploads</h3>
-    <p>Multer disk storage ready in <code>Public/uploads/</code> with image validation and size limits.</p>
+    <h3>Dynamic Forms &amp; Tickets</h3>
+    <p>Build custom participant registration forms with ticket category capacities and automated confirmation emails.</p>
   </div>
 </section>
 

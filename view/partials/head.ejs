@@ -16,9 +16,28 @@
         </a>
         <nav class="nav-links">
           <a href="/" class="nav-link">Home</a>
-          <a href="/health" class="nav-link">Health</a>
+          <% if (currentOrg) { %>
+            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <span class="nav-org">
+              <% if (currentOrg.logo) { %>
+                <img src="<%= currentOrg.logo %>" alt="<%= currentOrg.name %> logo" class="nav-avatar" />
+              <% } %>
+              <span><%= currentOrg.name %></span>
+            </span>
+            <form action="/logout" method="POST" style="display: inline;">
+              <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+            </form>
+          <% } else { %>
+            <a href="/login" class="nav-link">Login</a>
+            <a href="/signup" class="btn btn-primary btn-sm">Sign Up</a>
+          <% } %>
         </nav>
       </div>
     </header>
     <main class="main-content">
       <div class="container">
+        <% if (typeof flash !== 'undefined' && flash) { %>
+          <div class="alert <%= flash.type === 'error' ? 'alert-error' : 'alert-success' %>" role="alert">
+            <%= flash.message %>
+          </div>
+        <% } %>
