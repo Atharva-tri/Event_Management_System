@@ -10,6 +10,7 @@ const authRoutes = require('./routes/authRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const eventRoutes = require('./routes/eventRoutes');
 const builderRoutes = require('./routes/builderRoutes');
+const formBuilderRoutes = require('./routes/formBuilderRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -69,6 +70,7 @@ app.use('/', authRoutes);
 app.use('/dashboard', dashboardRoutes);
 app.use('/events', eventRoutes);
 app.use('/events', builderRoutes);
+app.use('/events', formBuilderRoutes);
 
 app.get('/health', (_req, res) => {
   const readyState = mongoose.connection.readyState;

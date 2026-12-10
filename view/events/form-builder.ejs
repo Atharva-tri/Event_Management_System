@@ -1,0 +1,379 @@
+<%- include('../partials/head', { pageTitle }) %>
+
+<div class="section-header" style="margin-bottom: 1.25rem;">
+  <div>
+    <h1 style="margin: 0; font-size: 1.6rem;">Dynamic Registration Form Builder</h1>
+    <p class="text-muted text-sm" style="margin: 0.25rem 0 0;">
+      Choose what participant details to collect for <strong><%= event.name %></strong>. The form automatically appears on your event page.
+    </p>
+  </div>
+  <div class="actions-row">
+    <a href="/events/<%= event._id %>/manage" class="btn btn-secondary btn-sm">&larr; Event Hub</a>
+    <a href="/events/<%= event._id %>/preview" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Preview Page</a>
+  </div>
+</div>
+
+<% if (errors && errors.length > 0) { %>
+  <div class="alert alert-error" role="alert">
+    <ul class="error-list">
+      <% errors.forEach((err) => { %>
+        <li><%= err %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<form id="formBuilderForm" action="/events/<%= event._id %>/form-builder" method="POST">
+  <input type="hidden" name="formPayload" id="formPayload" />
+  <input type="hidden" name="submitAction" id="submitAction" value="save" />
+
+  <div class="builder-grid">
+    <!-- Left Column: Presets & Add Custom Field -->
+    <div class="stack-lg">
+      <section class="card">
+        <h2 class="form-section-title" style="margin-top: 0;">Quick-Add Common Fields</h2>
+        <p class="text-muted text-sm" style="margin-top: 0;">
+          Click any preset to add it immediately to your registration form:
+        </p>
+        <div class="preset-grid" id="presetButtons">
+          <% presetFields.forEach((preset, pIdx) => { %>
+            <button type="button" class="btn btn-secondary btn-sm" data-preset-idx="<%= pIdx %>">
+              + <%= preset.label %>
+            </button>
+          <% }) %>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="form-section-title" style="margin-top: 0;">Add Custom Field</h2>
+        <div class="form-group">
+          <label for="newFieldType" class="form-label">Field Type</label>
+          <select id="newFieldType" class="form-control">
+            <% fieldTypes.forEach((ft) => { %>
+              <option value="<%= ft.value %>"><%= ft.label %></option>
+            <% }) %>
+          </select>
+        </div>
+        <button type="button" id="addCustomFieldBtn" class="btn btn-primary btn-block">+ Add Custom Field</button>
+      </section>
+    </div>
+
+    <!-- Right Column: Active Form Fields -->
+    <div class="stack-lg">
+      <section class="card">
+        <div class="section-header">
+          <div>
+            <h2 style="margin: 0; font-size: 1.15rem;">Registration Form Fields (<span id="fieldCount">0</span>)</h2>
+            <p class="text-muted text-sm" style="margin: 0.2rem 0 0;">
+              Mark fields mandatory or optional, add options for dropdown/radio/checkbox, and reorder fields.
+            </p>
+          </div>
+        </div>
+
+        <div id="fieldsContainer" class="stack-sm"></div>
+      </section>
+
+      <section class="card builder-sticky-actions">
+        <div class="actions-row" style="justify-content: space-between; align-items: center;">
+          <span class="text-muted text-sm">Changes appear automatically on your preview &amp; public landing page.</span>
+          <div class="actions-row">
+            <button type="submit" class="btn btn-secondary" data-action="save">Save Form</button>
+            <button type="submit" class="btn btn-primary" data-action="preview">Save &amp; Preview Form</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</form>
+
+<script id="initialFieldsData" type="application/json"><%- JSON.stringify(formFields).replace(/</g, '\\u003c') %></script>
+<script id="fieldTypesData" type="application/json"><%- JSON.stringify(fieldTypes).replace(/</g, '\\u003c') %></script>
+<script id="presetFieldsData" type="application/json"><%- JSON.stringify(presetFields).replace(/</g, '\\u003c') %></script>
+
+<script>
+  (function () {
+    const fields = JSON.parse(document.getElementById('initialFieldsData').textContent || '[]');
+    const fieldTypes = JSON.parse(document.getElementById('fieldTypesData').textContent || '[]');
+    const presets = JSON.parse(document.getElementById('presetFieldsData').textContent || '[]');
+
+    const OPTION_TYPES = new Set(['dropdown', 'radio', 'checkbox']);
+    const TEXT_TYPES = new Set(['short_text', 'long_text']);
+
+    const fieldsContainer = document.getElementById('fieldsContainer');
+    const fieldCount = document.getElementById('fieldCount');
+    const newFieldType = document.getElementById('newFieldType');
+    const addCustomFieldBtn = document.getElementById('addCustomFieldBtn');
+    const presetButtons = document.getElementById('presetButtons');
+    const formEl = document.getElementById('formBuilderForm');
+    const formPayload = document.getElementById('formPayload');
+    const submitAction = document.getElementById('submitAction');
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function normalizeField(raw) {
+      const options = Array.isArray(raw.options)
+        ? raw.options
+        : String(raw.optionsText || '')
+            .split(/\r?\n|,/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+      return {
+        fieldId: raw.fieldId || '',
+        label: raw.label || '',
+        type: raw.type || 'short_text',
+        required: Boolean(raw.required),
+        placeholder: raw.placeholder || '',
+        options,
+        validation: raw.validation || { minLength: null, maxLength: null, min: null, max: null },
+      };
+    }
+
+    const state = fields.map(normalizeField);
+
+    function renderFields() {
+      fieldCount.textContent = String(state.length);
+      if (state.length === 0) {
+        fieldsContainer.innerHTML =
+          '<div class="empty-state"><p style="margin: 0;">No fields added yet. Add a preset or custom field from the left panel.</p></div>';
+        return;
+      }
+
+      fieldsContainer.innerHTML = state
+        .map((f, idx) => {
+          const hasOptions = OPTION_TYPES.has(f.type);
+          const isText = TEXT_TYPES.has(f.type);
+          const isNumber = f.type === 'number';
+          const optionsValue = (f.options || []).join('\n');
+          const v = f.validation || {};
+
+          return `
+            <div class="builder-section-card" data-field-idx="${idx}">
+              <div class="builder-section-head">
+                <div class="actions-row" style="align-items: center;">
+                  <span class="badge badge-primary">#${idx + 1}</span>
+                  <strong>${esc(f.label || 'Untitled Field')}</strong>
+                  ${f.required ? '<span class="badge badge-danger">Mandatory</span>' : '<span class="badge badge-neutral">Optional</span>'}
+                </div>
+                <div class="actions-row">
+                  <button type="button" class="btn btn-secondary btn-sm" data-move-up="${idx}" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-move-down="${idx}" ${idx === state.length - 1 ? 'disabled' : ''}>&darr;</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-remove="${idx}">Remove</button>
+                </div>
+              </div>
+              <div class="builder-section-body">
+                <div class="grid grid-2">
+                  <div class="form-group">
+                    <label class="form-label">Field Label *</label>
+                    <input type="text" class="form-control" data-idx="${idx}" data-prop="label" value="${esc(f.label)}" placeholder="e.g., College / University" required />
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label">Field Type</label>
+                    <select class="form-control" data-idx="${idx}" data-prop="type">
+                      ${fieldTypes
+                        .map(
+                          (ft) =>
+                            `<option value="${ft.value}" ${f.type === ft.value ? 'selected' : ''}>${esc(ft.label)}</option>`
+                        )
+                        .join('')}
+                    </select>
+                  </div>
+                </div>
+
+                <div class="grid grid-2" style="align-items: center;">
+                  <div class="form-group">
+                    <label class="form-label">Placeholder (Optional)</label>
+                    <input type="text" class="form-control" data-idx="${idx}" data-prop="placeholder" value="${esc(f.placeholder)}" placeholder="Helper text inside input" />
+                  </div>
+                  <div class="form-group" style="padding-top: 1.3rem;">
+                    <label class="toggle-inline">
+                      <input type="checkbox" data-idx="${idx}" data-prop="required" ${f.required ? 'checked' : ''} />
+                      <span><strong>Mandatory field</strong> (participant must answer)</span>
+                    </label>
+                  </div>
+                </div>
+
+                ${
+                  hasOptions
+                    ? `
+                  <div class="form-group">
+                    <label class="form-label">Options * (one per line or comma-separated)</label>
+                    <textarea rows="3" class="form-control" data-idx="${idx}" data-prop="optionsText" placeholder="Option 1&#10;Option 2&#10;Option 3">${esc(optionsValue)}</textarea>
+                  </div>`
+                    : ''
+                }
+
+                ${
+                  isText
+                    ? `
+                  <div class="grid grid-2">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label">Min Length (Optional)</label>
+                      <input type="number" min="0" class="form-control" data-idx="${idx}" data-val="minLength" value="${v.minLength ?? ''}" placeholder="e.g., 2" />
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label">Max Length (Optional)</label>
+                      <input type="number" min="1" class="form-control" data-idx="${idx}" data-val="maxLength" value="${v.maxLength ?? ''}" placeholder="e.g., 200" />
+                    </div>
+                  </div>`
+                    : ''
+                }
+
+                ${
+                  isNumber
+                    ? `
+                  <div class="grid grid-2">
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label">Min Value (Optional)</label>
+                      <input type="number" class="form-control" data-idx="${idx}" data-val="min" value="${v.min ?? ''}" placeholder="e.g., 1" />
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label class="form-label">Max Value (Optional)</label>
+                      <input type="number" class="form-control" data-idx="${idx}" data-val="max" value="${v.max ?? ''}" placeholder="e.g., 100" />
+                    </div>
+                  </div>`
+                    : ''
+                }
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    presetButtons.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-preset-idx]');
+      if (!btn) return;
+      const preset = presets[Number(btn.getAttribute('data-preset-idx'))];
+      if (!preset) return;
+      state.push(
+        normalizeField({
+          label: preset.label,
+          type: preset.type,
+          required: Boolean(preset.required),
+          placeholder: preset.placeholder || '',
+          options: preset.options ? [...preset.options] : [],
+          validation: preset.validation ? { ...preset.validation } : {},
+        })
+      );
+      renderFields();
+    });
+
+    addCustomFieldBtn.addEventListener('click', function () {
+      const type = newFieldType.value;
+      const meta = fieldTypes.find((ft) => ft.value === type);
+      state.push(
+        normalizeField({
+          label: meta ? `New ${meta.label}` : 'Custom Field',
+          type,
+          required: false,
+          options: OPTION_TYPES.has(type) ? ['Option 1', 'Option 2'] : [],
+        })
+      );
+      renderFields();
+    });
+
+    fieldsContainer.addEventListener('input', function (e) {
+      const t = e.target;
+      const idx = t.getAttribute('data-idx');
+      if (idx === null) return;
+      const item = state[Number(idx)];
+      const prop = t.getAttribute('data-prop');
+      const valKey = t.getAttribute('data-val');
+
+      if (prop === 'label' || prop === 'placeholder') {
+        item[prop] = t.value;
+      } else if (prop === 'optionsText') {
+        item.options = t.value
+          .split(/\r?\n|,/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+      } else if (valKey) {
+        item.validation = item.validation || {};
+        item.validation[valKey] = t.value === '' ? null : Number(t.value);
+      }
+    });
+
+    fieldsContainer.addEventListener('change', function (e) {
+      const t = e.target;
+      const idx = t.getAttribute('data-idx');
+      if (idx === null) return;
+      const item = state[Number(idx)];
+      const prop = t.getAttribute('data-prop');
+
+      if (prop === 'type') {
+        item.type = t.value;
+        if (OPTION_TYPES.has(item.type) && (!item.options || item.options.length === 0)) {
+          item.options = ['Option 1', 'Option 2'];
+        }
+        renderFields();
+      } else if (prop === 'required') {
+        item.required = t.checked;
+        renderFields();
+      } else if (prop === 'label') {
+        renderFields();
+      }
+    });
+
+    fieldsContainer.addEventListener('click', function (e) {
+      const t = e.target;
+      if (t.hasAttribute('data-move-up')) {
+        const idx = Number(t.getAttribute('data-move-up'));
+        if (idx > 0) {
+          const tmp = state[idx - 1];
+          state[idx - 1] = state[idx];
+          state[idx] = tmp;
+          renderFields();
+        }
+      } else if (t.hasAttribute('data-move-down')) {
+        const idx = Number(t.getAttribute('data-move-down'));
+        if (idx < state.length - 1) {
+          const tmp = state[idx + 1];
+          state[idx + 1] = state[idx];
+          state[idx] = tmp;
+          renderFields();
+        }
+      } else if (t.hasAttribute('data-remove')) {
+        const idx = Number(t.getAttribute('data-remove'));
+        state.splice(idx, 1);
+        renderFields();
+      }
+    });
+
+    document.querySelectorAll('button[data-action]').forEach((btn) => {
+      btn.addEventListener('click', function () {
+        submitAction.value = btn.getAttribute('data-action');
+      });
+    });
+
+    formEl.addEventListener('submit', function (e) {
+      if (state.length === 0) {
+        e.preventDefault();
+        alert('Please add at least one registration form field.');
+        return;
+      }
+      for (const f of state) {
+        if (!f.label || !f.label.trim()) {
+          e.preventDefault();
+          alert('Every field must have a label.');
+          return;
+        }
+        if (OPTION_TYPES.has(f.type) && (!f.options || f.options.length === 0)) {
+          e.preventDefault();
+          alert(`Field "${f.label}" requires at least one option.`);
+          return;
+        }
+      }
+      formPayload.value = JSON.stringify(state);
+    });
+
+    renderFields();
+  })();
+</script>
+
+<%- include('../partials/footer') %>

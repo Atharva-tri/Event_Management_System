@@ -16,6 +16,39 @@ const landingSectionSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const formFieldSchema = new mongoose.Schema(
+  {
+    fieldId: { type: String, required: true, trim: true },
+    label: { type: String, required: true, trim: true },
+    type: {
+      type: String,
+      enum: [
+        'short_text',
+        'long_text',
+        'email',
+        'phone',
+        'number',
+        'dropdown',
+        'radio',
+        'checkbox',
+        'date',
+      ],
+      required: true,
+    },
+    required: { type: Boolean, default: false },
+    placeholder: { type: String, trim: true, default: '' },
+    options: { type: [String], default: [] },
+    validation: {
+      minLength: { type: Number, default: null },
+      maxLength: { type: Number, default: null },
+      min: { type: Number, default: null },
+      max: { type: Number, default: null },
+    },
+    order: { type: Number, default: 0 },
+  },
+  { _id: false }
+);
+
 const eventSchema = new mongoose.Schema(
   {
     organization: {
@@ -149,6 +182,14 @@ const eventSchema = new mongoose.Schema(
         type: [landingSectionSchema],
         default: [],
       },
+    },
+    formInitialized: {
+      type: Boolean,
+      default: false,
+    },
+    formFields: {
+      type: [formFieldSchema],
+      default: [],
     },
   },
   {

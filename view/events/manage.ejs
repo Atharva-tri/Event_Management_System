@@ -83,10 +83,13 @@
   </div>
 
   <div class="card">
-    <span class="badge badge-neutral">Coming in Step 6</span>
+    <span class="badge badge-primary">Step 3 Ready</span>
     <h3 style="margin: 0.5rem 0 0.35rem;">3. Dynamic Registration Form</h3>
     <p class="text-muted text-sm">Choose participant fields, types, required flags, and custom options.</p>
-    <span class="btn btn-secondary btn-sm" style="opacity: 0.6; cursor: default;">Form Builder (Step 6)</span>
+    <div class="actions-row">
+      <a href="/events/<%= event._id %>/form-builder" class="btn btn-primary btn-sm">Open Form Builder</a>
+      <a href="/events/<%= event._id %>/preview#register-section" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Preview Form</a>
+    </div>
   </div>
 
   <div class="card">

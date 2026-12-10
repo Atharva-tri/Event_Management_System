@@ -255,9 +255,13 @@
     <section id="register-section" class="lp-section-card lp-register-box">
       <h2 class="lp-section-title">Event Registration</h2>
       <% if (isPreview) { %>
-        <p class="lp-muted" style="margin-bottom: 0;">
-          Preview Mode: Ticket categories and your dynamic registration form will appear here once configured in Steps 6–8.
+        <p class="lp-muted" style="margin-top: 0;">
+          Preview Mode: Ticket categories will appear here once configured in Step 7. Below is your live custom registration form:
         </p>
+        <form onsubmit="event.preventDefault(); alert('Submission is disabled in preview mode.');">
+          <%- include('../partials/dynamic-form-fields', { formFields }) %>
+          <button type="submit" class="lp-btn lp-btn-primary">Preview Submit (Disabled)</button>
+        </form>
       <% } else { %>
         <p class="lp-muted" style="margin-bottom: 0;">Registration form coming in Step 8.</p>
       <% } %>

@@ -13,6 +13,7 @@ const {
   resolveLandingPage,
   sanitizeLandingPayload,
 } = require('../utils/landingDefaults');
+const { resolveFormFields } = require('../utils/formBuilderUtils');
 
 const router = express.Router();
 
@@ -116,6 +117,7 @@ router.post('/:id/builder', requireOwnedEvent, handleCustomBannerUpload, async (
 router.get('/:id/preview', requireOwnedEvent, (req, res) => {
   const event = req.event;
   const landingPage = resolveLandingPage(event);
+  const formFields = resolveFormFields(event);
 
   res.render('public/event-landing', {
     pageTitle: `Preview: ${event.name}`,
@@ -124,7 +126,7 @@ router.get('/:id/preview', requireOwnedEvent, (req, res) => {
     landingPage,
     isPreview: true,
     tickets: [],
-    formFields: [],
+    formFields,
   });
 });
 

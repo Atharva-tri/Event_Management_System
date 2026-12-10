@@ -962,6 +962,31 @@ img {
   opacity: 0.75;
 }
 
+/* Dynamic registration form builder & controls */
+.preset-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dyn-choice-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+}
+
+.dyn-choice-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.94rem;
+  cursor: pointer;
+}
+
 /* Footer */
 .footer {
   border-top: 1px solid var(--color-border);

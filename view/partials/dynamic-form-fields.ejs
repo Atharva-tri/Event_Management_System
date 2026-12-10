@@ -1,0 +1,108 @@
+<%
+  const submitted = typeof oldFields !== 'undefined' && oldFields ? oldFields : {};
+%>
+<% formFields.forEach((field) => {
+  const inputName = `fields[${field.fieldId}]`;
+  const inputId = `dyn_${field.fieldId}`;
+  const currentVal = submitted[field.fieldId];
+  const v = field.validation || {};
+%>
+  <div class="form-group" data-dyn-field="<%= field.fieldId %>" data-field-type="<%= field.type %>" data-required="<%= field.required ? 'true' : 'false' %>">
+    <label class="form-label" for="<%= inputId %>">
+      <%= field.label %><% if (field.required) { %> *<% } %>
+    </label>
+
+    <% if (field.type === 'long_text') { %>
+      <textarea
+        id="<%= inputId %>"
+        name="<%= inputName %>"
+        rows="3"
+        class="form-control"
+        placeholder="<%= field.placeholder || '' %>"
+        <%= field.required ? 'required' : '' %>
+        <%= v.minLength ? `minlength="${v.minLength}"` : '' %>
+        <%= v.maxLength ? `maxlength="${v.maxLength}"` : '' %>
+      ><%= typeof currentVal === 'string' ? currentVal : '' %></textarea>
+
+    <% } else if (field.type === 'dropdown') { %>
+      <select
+        id="<%= inputId %>"
+        name="<%= inputName %>"
+        class="form-control"
+        <%= field.required ? 'required' : '' %>
+      >
+        <option value="">Select an option</option>
+        <% (field.options || []).forEach((opt) => { %>
+          <option value="<%= opt %>" <%= currentVal === opt ? 'selected' : '' %>><%= opt %></option>
+        <% }) %>
+      </select>
+
+    <% } else if (field.type === 'radio') { %>
+      <div class="dyn-choice-group">
+        <% (field.options || []).forEach((opt, oIdx) => { %>
+          <label class="dyn-choice-item">
+            <input
+              type="radio"
+              name="<%= inputName %>"
+              value="<%= opt %>"
+              <%= currentVal === opt ? 'checked' : '' %>
+              <%= field.required && oIdx === 0 ? 'required' : '' %>
+            />
+            <span><%= opt %></span>
+          </label>
+        <% }) %>
+      </div>
+
+    <% } else if (field.type === 'checkbox') { %>
+      <%
+        const selectedArr = Array.isArray(currentVal)
+          ? currentVal
+          : currentVal
+          ? [currentVal]
+          : [];
+      %>
+      <div class="dyn-choice-group">
+        <% (field.options || []).forEach((opt) => { %>
+          <label class="dyn-choice-item">
+            <input
+              type="checkbox"
+              name="<%= inputName %>"
+              value="<%= opt %>"
+              <%= selectedArr.includes(opt) ? 'checked' : '' %>
+            />
+            <span><%= opt %></span>
+          </label>
+        <% }) %>
+      </div>
+
+    <% } else { %>
+      <%
+        const htmlType =
+          field.type === 'email'
+            ? 'email'
+            : field.type === 'phone'
+            ? 'tel'
+            : field.type === 'number'
+            ? 'number'
+            : field.type === 'date'
+            ? 'date'
+            : 'text';
+      %>
+      <input
+        type="<%= htmlType %>"
+        id="<%= inputId %>"
+        name="<%= inputName %>"
+        class="form-control"
+        value="<%= typeof currentVal === 'string' ? currentVal : '' %>"
+        placeholder="<%= field.placeholder || '' %>"
+        <%= field.required ? 'required' : '' %>
+        <%= field.type === 'short_text' && v.minLength ? `minlength="${v.minLength}"` : '' %>
+        <%= field.type === 'short_text' && v.maxLength ? `maxlength="${v.maxLength}"` : '' %>
+        <%= field.type === 'number' && v.min !== null && v.min !== undefined ? `min="${v.min}"` : '' %>
+        <%= field.type === 'number' && v.max !== null && v.max !== undefined ? `max="${v.max}"` : '' %>
+      />
+    <% } %>
+
+    <span class="field-error" data-dyn-error="<%= field.fieldId %>"></span>
+  </div>
+<% }) %>
