@@ -1,0 +1,224 @@
+<%- include('../partials/head', { pageTitle }) %>
+
+<div class="section-header" style="margin-bottom: 1.25rem;">
+  <div>
+    <h1 style="margin: 0; font-size: 1.6rem;">Ticket Categories &amp; Capacity</h1>
+    <p class="text-muted text-sm" style="margin: 0.25rem 0 0;">
+      All registrations are free. Configure ticket tiers, seat quantities, and registration dates for <strong><%= event.name %></strong>.
+    </p>
+  </div>
+  <div class="actions-row">
+    <a href="/events/<%= event._id %>/manage" class="btn btn-secondary btn-sm">&larr; Event Hub</a>
+    <a href="/events/<%= event._id %>/preview#register-section" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Preview Tickets</a>
+  </div>
+</div>
+
+<% if (errors && errors.length > 0) { %>
+  <div class="alert alert-error" role="alert">
+    <ul class="error-list">
+      <% errors.forEach((err) => { %>
+        <li><%= err %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<section class="grid grid-3" style="margin-bottom: 1.5rem;">
+  <div class="card stat-card">
+    <span class="stat-label">Category Capacity Sum</span>
+    <span class="stat-value"><%= availability.totalCategoryCapacity %></span>
+    <span class="stat-sub">Across <%= availability.categories.length %> ticket category(ies)</span>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Registered Seats</span>
+    <span class="stat-value"><%= availability.totalRegistered %></span>
+    <span class="stat-sub">Effective cap: <%= availability.effectiveMaxCapacity %></span>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Remaining Seats</span>
+    <span class="stat-value"><%= availability.eventRemaining %></span>
+    <span class="stat-sub"><%= availability.stateMessage %></span>
+  </div>
+</section>
+
+<div class="builder-grid">
+  <!-- Left Column: Event Window Settings + Add Category -->
+  <div class="stack-lg">
+    <section class="card">
+      <h2 class="form-section-title" style="margin-top: 0;">Registration Limit &amp; Dates</h2>
+      <form action="/events/<%= event._id %>/tickets/settings" method="POST">
+        <div class="form-group">
+          <label for="maxRegistrations" class="form-label">Maximum Event Registrations</label>
+          <input
+            type="number"
+            id="maxRegistrations"
+            name="maxRegistrations"
+            min="0"
+            class="form-control"
+            value="<%= settingsInput.maxRegistrations %>"
+          />
+          <span class="form-hint">Set to <code>0</code> to use the sum of ticket category quantities, or enter a hard event-wide limit.</span>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label for="registrationStartDate" class="form-label">Registration Start Date</label>
+            <input
+              type="date"
+              id="registrationStartDate"
+              name="registrationStartDate"
+              class="form-control"
+              value="<%= settingsInput.registrationStartDate %>"
+            />
+          </div>
+          <div class="form-group">
+            <label for="registrationEndDate" class="form-label">Registration End Date</label>
+            <input
+              type="date"
+              id="registrationEndDate"
+              name="registrationEndDate"
+              class="form-control"
+              value="<%= settingsInput.registrationEndDate %>"
+            />
+          </div>
+        </div>
+        <p class="form-hint" style="margin-top: -0.5rem; margin-bottom: 1rem;">
+          Leave dates blank to keep registration open until seats run out or you close it manually.
+        </p>
+
+        <button type="submit" class="btn btn-primary btn-block">Save Limit &amp; Dates</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2 class="form-section-title" style="margin-top: 0;">Add Ticket Category</h2>
+      <div class="preset-grid" style="margin-bottom: 0.9rem;">
+        <button type="button" class="btn btn-secondary btn-sm" data-ticket-preset="General" data-ticket-desc="Standard free entry pass">+ General</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-ticket-preset="Student Pass" data-ticket-desc="Valid student ID required at check-in">+ Student Pass</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-ticket-preset="VIP" data-ticket-desc="Priority seating and speaker lounge access">+ VIP</button>
+      </div>
+
+      <form action="/events/<%= event._id %>/tickets" method="POST">
+        <div class="form-group">
+          <label for="ticketName" class="form-label">Category Name *</label>
+          <input
+            type="text"
+            id="ticketName"
+            name="name"
+            class="form-control"
+            value="<%= oldCategory.name || '' %>"
+            required
+            maxlength="80"
+            placeholder="e.g., General"
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="ticketQuantity" class="form-label">Seat Quantity *</label>
+          <input
+            type="number"
+            id="ticketQuantity"
+            name="quantity"
+            min="1"
+            class="form-control"
+            value="<%= oldCategory.quantity || 50 %>"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="ticketDesc" class="form-label">Description (Optional)</label>
+          <input
+            type="text"
+            id="ticketDesc"
+            name="description"
+            class="form-control"
+            value="<%= oldCategory.description || '' %>"
+            maxlength="300"
+            placeholder="Who is this pass for?"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block">+ Add Ticket Category</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- Right Column: Existing Categories -->
+  <section class="card">
+    <div class="section-header">
+      <h2 style="margin: 0; font-size: 1.15rem;">Configured Ticket Categories (<%= availability.categories.length %>)</h2>
+    </div>
+
+    <% if (availability.categories.length === 0) { %>
+      <div class="empty-state">
+        <p style="margin-bottom: 0;">No ticket categories yet. Add at least one category (e.g., General, Student Pass, VIP) so participants can register.</p>
+      </div>
+    <% } else { %>
+      <div class="stack-sm">
+        <% availability.categories.forEach((cat) => { %>
+          <div class="builder-section-card">
+            <div class="builder-section-head">
+              <div class="actions-row" style="align-items: center;">
+                <strong><%= cat.name %></strong>
+                <span class="badge <%= cat.isSoldOut ? 'badge-danger' : 'badge-success' %>">
+                  <%= cat.remaining %> / <%= cat.quantity %> seats left
+                </span>
+              </div>
+              <form
+                action="/events/<%= event._id %>/tickets/<%= cat._id %>/delete"
+                method="POST"
+                onsubmit="return confirm('Delete ticket category &quot;<%= cat.name %>&quot;?');"
+                style="display: inline;"
+              >
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+            <div class="builder-section-body">
+              <form action="/events/<%= event._id %>/tickets/<%= cat._id %>/edit" method="POST">
+                <div class="grid grid-3" style="align-items: end;">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">Name *</label>
+                    <input type="text" name="name" class="form-control" value="<%= cat.name %>" required maxlength="80" />
+                  </div>
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">Quantity * (Reg: <%= cat.registeredCount %>)</label>
+                    <input
+                      type="number"
+                      name="quantity"
+                      min="<%= Math.max(1, cat.registeredCount) %>"
+                      class="form-control"
+                      value="<%= cat.quantity %>"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <button type="submit" class="btn btn-secondary btn-block">Update</button>
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top: 0.65rem; margin-bottom: 0;">
+                  <label class="form-label">Description</label>
+                  <input type="text" name="description" class="form-control" value="<%= cat.description || '' %>" maxlength="300" />
+                </div>
+              </form>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    <% } %>
+  </section>
+</div>
+
+<script>
+  (function () {
+    document.querySelectorAll('[data-ticket-preset]').forEach((btn) => {
+      btn.addEventListener('click', function () {
+        document.getElementById('ticketName').value = btn.getAttribute('data-ticket-preset') || '';
+        document.getElementById('ticketDesc').value = btn.getAttribute('data-ticket-desc') || '';
+        document.getElementById('ticketName').focus();
+      });
+    });
+  })();
+</script>
+
+<%- include('../partials/footer') %>

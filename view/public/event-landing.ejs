@@ -254,17 +254,72 @@
 
     <section id="register-section" class="lp-section-card lp-register-box">
       <h2 class="lp-section-title">Event Registration</h2>
+      <%
+        const avail = typeof availability !== 'undefined' && availability ? availability : {
+          categories: tickets || [],
+          canRegister: false,
+          stateMessage: 'Ticket categories are not configured yet.',
+          eventRemaining: 0,
+        };
+      %>
       <% if (isPreview) { %>
         <p class="lp-muted" style="margin-top: 0;">
-          Preview Mode: Ticket categories will appear here once configured in Step 7. Below is your live custom registration form:
+          Preview Mode: Live seat availability &amp; your dynamic registration form are shown below.
         </p>
-        <form onsubmit="event.preventDefault(); alert('Submission is disabled in preview mode.');">
-          <%- include('../partials/dynamic-form-fields', { formFields }) %>
-          <button type="submit" class="lp-btn lp-btn-primary">Preview Submit (Disabled)</button>
-        </form>
-      <% } else { %>
-        <p class="lp-muted" style="margin-bottom: 0;">Registration form coming in Step 8.</p>
       <% } %>
+
+      <% if (!avail.canRegister) { %>
+        <div class="alert alert-error" style="margin-bottom: 1rem;">
+          <%= avail.stateMessage %>
+        </div>
+      <% } else { %>
+        <div class="alert alert-success" style="margin-bottom: 1rem;">
+          <strong><%= avail.eventRemaining %></strong> total seat(s) remaining &bull; Free Registration
+        </div>
+      <% } %>
+
+      <form onsubmit="event.preventDefault(); alert('Submission is disabled in preview mode.');">
+        <% if (avail.categories && avail.categories.length > 0) { %>
+          <div class="form-group">
+            <label class="form-label">Select Ticket Category *</label>
+            <div class="lp-ticket-grid">
+              <% avail.categories.forEach((cat, idx) => { %>
+                <label class="lp-ticket-card <%= cat.isSoldOut ? 'lp-ticket-soldout' : '' %>">
+                  <input
+                    type="radio"
+                    name="ticketCategoryId"
+                    value="<%= cat._id %>"
+                    <%= cat.isSoldOut || !avail.canRegister ? 'disabled' : '' %>
+                    <%= !cat.isSoldOut && avail.canRegister && idx === 0 ? 'checked' : '' %>
+                    required
+                  />
+                  <div style="flex: 1;">
+                    <div class="actions-row" style="justify-content: space-between; align-items: center;">
+                      <strong><%= cat.name %></strong>
+                      <span class="badge <%= cat.isSoldOut ? 'badge-danger' : 'badge-success' %>">
+                        <%= cat.isSoldOut ? 'Sold Out' : `${cat.remaining} seats left` %>
+                      </span>
+                    </div>
+                    <% if (cat.description) { %>
+                      <p class="lp-muted" style="margin: 0.25rem 0 0; font-size: 0.86rem;"><%= cat.description %></p>
+                    <% } %>
+                  </div>
+                </label>
+              <% }) %>
+            </div>
+          </div>
+        <% } %>
+
+        <%- include('../partials/dynamic-form-fields', { formFields }) %>
+
+        <button
+          type="submit"
+          class="lp-btn lp-btn-primary"
+          <%= !avail.canRegister ? 'disabled style="opacity:0.55;cursor:not-allowed;"' : '' %>
+        >
+          <%= isPreview ? 'Preview Submit (Disabled)' : 'Complete Registration (Free)' %>
+        </button>
+      </form>
     </section>
   </main>
 

@@ -3,6 +3,8 @@ const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
 const Event = require('../model/Event');
+const TicketCategory = require('../model/TicketCategory');
+const Registration = require('../model/Registration');
 const upload = require('../config/upload');
 const {
   requireAuth,
@@ -348,7 +350,14 @@ router.post('/:id/delete', requireOwnedEvent, async (req, res, next) => {
     const ev = req.event;
     deleteStoredUpload(ev.banner);
     deleteStoredUpload(ev.logo);
-    await Event.deleteOne({ _id: ev._id, organization: req.org._id });
+    if (ev.landingPage?.hero?.bannerImage) {
+      deleteStoredUpload(ev.landingPage.hero.bannerImage);
+    }
+    await Promise.all([
+      TicketCategory.deleteMany({ event: ev._id, organization: req.org._id }),
+      Registration.deleteMany({ event: ev._id, organization: req.org._id }),
+      Event.deleteOne({ _id: ev._id, organization: req.org._id }),
+    ]);
     setFlash(req, 'success', `Event "${ev.name}" deleted.`);
     return res.redirect('/dashboard');
   } catch (err) {

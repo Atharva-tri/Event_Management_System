@@ -93,10 +93,13 @@
   </div>
 
   <div class="card">
-    <span class="badge badge-neutral">Coming in Steps 7–8</span>
-    <h3 style="margin: 0.5rem 0 0.35rem;">4. Tickets &amp; Publishing</h3>
-    <p class="text-muted text-sm">Configure ticket categories, seat caps, registration dates, and publish your public link.</p>
-    <span class="btn btn-secondary btn-sm" style="opacity: 0.6; cursor: default;">Tickets &amp; Publish (Steps 7–8)</span>
+    <span class="badge badge-primary">Step 4 Ready</span>
+    <h3 style="margin: 0.5rem 0 0.35rem;">4. Ticket Categories &amp; Capacity</h3>
+    <p class="text-muted text-sm">Configure free ticket tiers (General, Student Pass, VIP), seat caps, and registration dates.</p>
+    <div class="actions-row">
+      <a href="/events/<%= event._id %>/tickets" class="btn btn-primary btn-sm">Manage Tickets</a>
+      <a href="/events/<%= event._id %>/preview#register-section" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Preview Seats</a>
+    </div>
   </div>
 </section>
 

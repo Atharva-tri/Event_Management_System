@@ -987,6 +987,32 @@ img {
   cursor: pointer;
 }
 
+.lp-ticket-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.75rem;
+}
+
+.lp-ticket-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  cursor: pointer;
+}
+
+.lp-ticket-card input {
+  margin-top: 0.25rem;
+}
+
+.lp-ticket-soldout {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Footer */
 .footer {
   border-top: 1px solid var(--color-border);
