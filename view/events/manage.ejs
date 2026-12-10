@@ -1,0 +1,100 @@
+<%- include('../partials/head', { pageTitle }) %>
+
+<%
+  const formattedDate = new Date(event.date).toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const badgeClass =
+    event.status === 'published'
+      ? 'badge-success'
+      : event.status === 'closed'
+      ? 'badge-warning'
+      : event.status === 'cancelled'
+      ? 'badge-danger'
+      : 'badge-neutral';
+%>
+
+<div class="section-header" style="margin-bottom: 1rem;">
+  <a href="/dashboard" class="btn btn-secondary btn-sm">&larr; Back to Dashboard</a>
+  <div class="actions-row">
+    <a href="/events/<%= event._id %>/edit" class="btn btn-secondary btn-sm">Edit Details</a>
+    <form
+      action="/events/<%= event._id %>/delete"
+      method="POST"
+      onsubmit="return confirm('Delete this event permanently?');"
+      style="display: inline;"
+    >
+      <button type="submit" class="btn btn-danger btn-sm">Delete Event</button>
+    </form>
+  </div>
+</div>
+
+<section class="card" style="margin-bottom: 1.5rem; overflow: hidden; padding: 0;">
+  <% if (event.banner) { %>
+    <img src="<%= event.banner %>" alt="<%= event.name %> banner" class="event-hub-banner" />
+  <% } %>
+  <div style="padding: 1.5rem;">
+    <div class="org-profile-card">
+      <% if (event.logo) { %>
+        <img src="<%= event.logo %>" alt="<%= event.name %> logo" class="org-logo-lg" />
+      <% } else { %>
+        <div class="org-logo-fallback"><%= event.name.charAt(0).toUpperCase() %></div>
+      <% } %>
+      <div style="flex: 1;">
+        <div class="actions-row" style="align-items: center; margin-bottom: 0.4rem;">
+          <span class="badge <%= badgeClass %>"><%= event.status %></span>
+          <span class="badge badge-primary"><%= event.category %></span>
+          <span class="badge badge-neutral"><%= event.mode %></span>
+        </div>
+        <h1 style="margin: 0 0 0.35rem; font-size: 1.65rem;"><%= event.name %></h1>
+        <p class="text-muted text-sm" style="margin: 0;">
+          <%= formattedDate %> &bull; <%= event.startTime %> &ndash; <%= event.endTime %> &bull; <%= event.venue %>
+        </p>
+      </div>
+    </div>
+    <p style="margin: 1rem 0 0.75rem;"><%= event.description %></p>
+    <p class="text-muted text-sm" style="margin: 0;">
+      <strong>Organizer:</strong> <%= event.organizerDetails %> &bull;
+      <strong>Contact:</strong> <%= event.contactEmail %> / <%= event.contactPhone %> &bull;
+      <strong>Public Slug:</strong> <code>/event/<%= event.slug %></code>
+    </p>
+  </div>
+</section>
+
+<section class="grid grid-2">
+  <div class="card">
+    <span class="badge badge-success">Step 1 Ready</span>
+    <h3 style="margin: 0.5rem 0 0.35rem;">1. Event Details &amp; Media</h3>
+    <p class="text-muted text-sm">Edit event title, schedule, venue, contact details, banner, and logo.</p>
+    <a href="/events/<%= event._id %>/edit" class="btn btn-primary btn-sm">Edit Event Details</a>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-primary">Step 2 Ready</span>
+    <h3 style="margin: 0.5rem 0 0.35rem;">2. Landing Page Builder</h3>
+    <p class="text-muted text-sm">Customize theme colors, fonts, sections (About, Schedule, Speakers, FAQs), and preview.</p>
+    <div class="actions-row">
+      <a href="/events/<%= event._id %>/builder" class="btn btn-primary btn-sm">Open Builder</a>
+      <a href="/events/<%= event._id %>/preview" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Preview Page</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-neutral">Coming in Step 6</span>
+    <h3 style="margin: 0.5rem 0 0.35rem;">3. Dynamic Registration Form</h3>
+    <p class="text-muted text-sm">Choose participant fields, types, required flags, and custom options.</p>
+    <span class="btn btn-secondary btn-sm" style="opacity: 0.6; cursor: default;">Form Builder (Step 6)</span>
+  </div>
+
+  <div class="card">
+    <span class="badge badge-neutral">Coming in Steps 7–8</span>
+    <h3 style="margin: 0.5rem 0 0.35rem;">4. Tickets &amp; Publishing</h3>
+    <p class="text-muted text-sm">Configure ticket categories, seat caps, registration dates, and publish your public link.</p>
+    <span class="btn btn-secondary btn-sm" style="opacity: 0.6; cursor: default;">Tickets &amp; Publish (Steps 7–8)</span>
+  </div>
+</section>
+
+<%- include('../partials/footer') %>

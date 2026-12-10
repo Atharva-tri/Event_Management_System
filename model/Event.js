@@ -1,5 +1,21 @@
 const mongoose = require('mongoose');
 
+const landingSectionSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    type: {
+      type: String,
+      enum: ['about', 'schedule', 'speakers', 'sponsors', 'venue', 'faqs', 'contact'],
+      required: true,
+    },
+    title: { type: String, required: true, trim: true },
+    enabled: { type: Boolean, default: true },
+    order: { type: Number, default: 0 },
+    content: { type: mongoose.Schema.Types.Mixed, default: {} },
+  },
+  { _id: false }
+);
+
 const eventSchema = new mongoose.Schema(
   {
     organization: {
@@ -102,6 +118,37 @@ const eventSchema = new mongoose.Schema(
     registrationEndDate: {
       type: Date,
       default: null,
+    },
+    landingPage: {
+      initialized: { type: Boolean, default: false },
+      template: {
+        type: String,
+        enum: ['classic', 'modern'],
+        default: 'classic',
+      },
+      theme: {
+        primaryColor: { type: String, default: '#4f46e5' },
+        accentColor: { type: String, default: '#0ea5e9' },
+        backgroundColor: { type: String, default: '#f8fafc' },
+        textColor: { type: String, default: '#0f172a' },
+        fontFamily: { type: String, default: 'Inter, system-ui, sans-serif' },
+        buttonStyle: {
+          type: String,
+          enum: ['rounded', 'pill', 'square'],
+          default: 'rounded',
+        },
+      },
+      hero: {
+        heading: { type: String, trim: true, default: '' },
+        subheading: { type: String, trim: true, default: '' },
+        description: { type: String, trim: true, default: '' },
+        highlights: { type: [String], default: [] },
+        bannerImage: { type: String, default: '' },
+      },
+      sections: {
+        type: [landingSectionSchema],
+        default: [],
+      },
     },
   },
   {

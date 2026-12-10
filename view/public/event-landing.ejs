@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= pageTitle %></title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+</head>
+<%
+  const theme = landingPage.theme || {};
+  const hero = landingPage.hero || {};
+  const btnRadius =
+    theme.buttonStyle === 'pill'
+      ? '999px'
+      : theme.buttonStyle === 'square'
+      ? '2px'
+      : '8px';
+  const bannerImg = hero.bannerImage || event.banner || '';
+  const formattedDate = new Date(event.date).toLocaleDateString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const activeSections = (landingPage.sections || []).filter((s) => s.enabled !== false);
+%>
+<body
+  class="lp-root lp-template-<%= landingPage.template || 'classic' %>"
+  style="
+    --lp-primary: <%= theme.primaryColor || '#4f46e5' %>;
+    --lp-accent: <%= theme.accentColor || '#0ea5e9' %>;
+    --lp-bg: <%= theme.backgroundColor || '#f8fafc' %>;
+    --lp-text: <%= theme.textColor || '#0f172a' %>;
+    --lp-font: <%= theme.fontFamily || 'Inter, system-ui, sans-serif' %>;
+    --lp-btn-radius: <%= btnRadius %>;
+  "
+>
+  <% if (isPreview) { %>
+    <div class="lp-preview-bar">
+      <div class="container lp-preview-bar-inner">
+        <div>
+          <strong>Preview Mode</strong> &mdash; Status: <code><%= event.status %></code> (public link: <code>/event/<%= event.slug %></code>)
+        </div>
+        <div class="actions-row">
+          <a href="/events/<%= event._id %>/builder" class="btn btn-secondary btn-sm">Back to Builder</a>
+          <a href="/events/<%= event._id %>/manage" class="btn btn-primary btn-sm">Event Hub</a>
+        </div>
+      </div>
+    </div>
+  <% } %>
+
+  <header class="lp-hero">
+    <div class="container">
+      <% if (landingPage.template === 'modern') { %>
+        <div class="lp-hero-modern">
+          <div class="lp-hero-modern-text">
+            <div class="lp-org-pill">
+              <% if (event.logo || (organization && organization.logo)) { %>
+                <img src="<%= event.logo || organization.logo %>" alt="Organizer logo" class="lp-org-logo" />
+              <% } %>
+              <span><%= organization ? organization.name : event.organizerDetails %></span>
+            </div>
+            <p class="lp-subheading"><%= hero.subheading || event.category %></p>
+            <h1 class="lp-heading"><%= hero.heading || event.name %></h1>
+            <% if (hero.description) { %>
+              <p class="lp-description"><%= hero.description %></p>
+            <% } %>
+            <% if (hero.highlights && hero.highlights.length > 0) { %>
+              <div class="lp-highlights">
+                <% hero.highlights.forEach((item) => { %>
+                  <span class="lp-highlight-chip"><%= item %></span>
+                <% }) %>
+              </div>
+            <% } %>
+            <div class="lp-meta-strip">
+              <span><strong>Date:</strong> <%= formattedDate %></span>
+              <span><strong>Time:</strong> <%= event.startTime %> &ndash; <%= event.endTime %></span>
+              <span><strong>Venue:</strong> <%= event.venue %> (<%= event.mode %>)</span>
+            </div>
+            <div class="actions-row" style="margin-top: 1.25rem;">
+              <a href="#register-section" class="lp-btn lp-btn-primary">Register Now (Free)</a>
+            </div>
+          </div>
+          <div class="lp-hero-modern-media">
+            <% if (bannerImg) { %>
+              <img src="<%= bannerImg %>" alt="<%= event.name %> banner" class="lp-banner-img" />
+            <% } else { %>
+              <div class="lp-banner-placeholder">
+                <span><%= event.category %></span>
+                <strong><%= event.name %></strong>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      <% } else { %>
+        <div class="lp-hero-classic">
+          <% if (bannerImg) { %>
+            <img src="<%= bannerImg %>" alt="<%= event.name %> banner" class="lp-classic-banner" />
+          <% } %>
+          <div class="lp-classic-body">
+            <div class="lp-org-pill" style="justify-content: center;">
+              <% if (event.logo || (organization && organization.logo)) { %>
+                <img src="<%= event.logo || organization.logo %>" alt="Organizer logo" class="lp-org-logo" />
+              <% } %>
+              <span><%= organization ? organization.name : event.organizerDetails %></span>
+            </div>
+            <p class="lp-subheading"><%= hero.subheading || event.category %></p>
+            <h1 class="lp-heading"><%= hero.heading || event.name %></h1>
+            <% if (hero.description) { %>
+              <p class="lp-description" style="margin-left: auto; margin-right: auto;"><%= hero.description %></p>
+            <% } %>
+            <% if (hero.highlights && hero.highlights.length > 0) { %>
+              <div class="lp-highlights" style="justify-content: center;">
+                <% hero.highlights.forEach((item) => { %>
+                  <span class="lp-highlight-chip"><%= item %></span>
+                <% }) %>
+              </div>
+            <% } %>
+            <div class="lp-meta-strip" style="justify-content: center;">
+              <span><strong>Date:</strong> <%= formattedDate %></span>
+              <span><strong>Time:</strong> <%= event.startTime %> &ndash; <%= event.endTime %></span>
+              <span><strong>Venue:</strong> <%= event.venue %> (<%= event.mode %>)</span>
+            </div>
+            <div style="margin-top: 1.4rem;">
+              <a href="#register-section" class="lp-btn lp-btn-primary">Register Now (Free)</a>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </header>
+
+  <main class="container lp-main">
+    <% activeSections.forEach((sec) => { const c = sec.content || {}; %>
+      <section class="lp-section-card" data-section-type="<%= sec.type %>">
+        <h2 class="lp-section-title"><%= sec.title %></h2>
+
+        <% if (sec.type === 'about') { %>
+          <p class="lp-body-text"><%= c.body || event.description %></p>
+
+        <% } else if (sec.type === 'schedule') { %>
+          <% if (c.items && c.items.length > 0) { %>
+            <div class="lp-timeline">
+              <% c.items.forEach((item) => { %>
+                <div class="lp-timeline-item">
+                  <div class="lp-timeline-time"><%= item.time %></div>
+                  <div>
+                    <strong><%= item.title %></strong>
+                    <% if (item.description) { %>
+                      <p class="lp-muted" style="margin: 0.25rem 0 0;"><%= item.description %></p>
+                    <% } %>
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <p class="lp-muted">Schedule details will be announced soon.</p>
+          <% } %>
+
+        <% } else if (sec.type === 'speakers') { %>
+          <% if (c.items && c.items.length > 0) { %>
+            <div class="grid grid-3">
+              <% c.items.forEach((sp) => { %>
+                <div class="lp-subcard">
+                  <% if (sp.photoUrl) { %>
+                    <img src="<%= sp.photoUrl %>" alt="<%= sp.name %>" class="lp-speaker-photo" />
+                  <% } else { %>
+                    <div class="lp-speaker-avatar"><%= (sp.name || 'S').charAt(0).toUpperCase() %></div>
+                  <% } %>
+                  <h3 style="margin: 0.65rem 0 0.2rem; font-size: 1.05rem;"><%= sp.name %></h3>
+                  <% if (sp.role) { %>
+                    <p class="lp-accent-text" style="margin: 0 0 0.45rem; font-size: 0.88rem; font-weight: 600;"><%= sp.role %></p>
+                  <% } %>
+                  <% if (sp.bio) { %>
+                    <p class="lp-muted" style="margin: 0; font-size: 0.9rem;"><%= sp.bio %></p>
+                  <% } %>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <p class="lp-muted">Speakers &amp; guests will be announced soon.</p>
+          <% } %>
+
+        <% } else if (sec.type === 'sponsors') { %>
+          <% if (c.items && c.items.length > 0) { %>
+            <div class="grid grid-3">
+              <% c.items.forEach((sp) => { %>
+                <div class="lp-subcard">
+                  <% if (sp.tier) { %>
+                    <span class="lp-highlight-chip" style="margin-bottom: 0.5rem;"><%= sp.tier %></span>
+                  <% } %>
+                  <h3 style="margin: 0 0 0.35rem; font-size: 1.05rem;"><%= sp.name %></h3>
+                  <% if (sp.website) { %>
+                    <a href="<%= sp.website %>" target="_blank" rel="noopener" style="color: var(--lp-primary); font-size: 0.88rem;">Visit Website &rarr;</a>
+                  <% } %>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <p class="lp-muted">Sponsor lineup coming soon.</p>
+          <% } %>
+
+        <% } else if (sec.type === 'venue') { %>
+          <p style="margin: 0 0 0.5rem;"><strong>Location:</strong> <%= c.address || event.venue %></p>
+          <% if (c.notes) { %>
+            <p class="lp-muted" style="margin: 0 0 0.75rem;"><%= c.notes %></p>
+          <% } %>
+          <% if (c.mapLink) { %>
+            <a href="<%= c.mapLink %>" target="_blank" rel="noopener" class="lp-btn lp-btn-outline">View on Map</a>
+          <% } %>
+
+        <% } else if (sec.type === 'faqs') { %>
+          <% if (c.items && c.items.length > 0) { %>
+            <div class="stack-sm">
+              <% c.items.forEach((faq) => { %>
+                <div class="lp-faq-item">
+                  <strong><%= faq.question %></strong>
+                  <p class="lp-muted" style="margin: 0.35rem 0 0;"><%= faq.answer %></p>
+                </div>
+              <% }) %>
+            </div>
+          <% } else { %>
+            <p class="lp-muted">No FAQs added yet.</p>
+          <% } %>
+
+        <% } else if (sec.type === 'contact') { %>
+          <div class="grid grid-2">
+            <div>
+              <% if (c.email || event.contactEmail) { %>
+                <p style="margin: 0 0 0.4rem;"><strong>Email:</strong> <%= c.email || event.contactEmail %></p>
+              <% } %>
+              <% if (c.phone || event.contactPhone) { %>
+                <p style="margin: 0 0 0.4rem;"><strong>Phone:</strong> <%= c.phone || event.contactPhone %></p>
+              <% } %>
+              <% if (c.website) { %>
+                <p style="margin: 0;"><strong>Website:</strong> <a href="<%= c.website %>" target="_blank" rel="noopener" style="color: var(--lp-primary);"><%= c.website %></a></p>
+              <% } %>
+            </div>
+            <div>
+              <% if (c.note) { %>
+                <p class="lp-muted" style="margin: 0;"><%= c.note %></p>
+              <% } %>
+            </div>
+          </div>
+        <% } %>
+      </section>
+    <% }) %>
+
+    <section id="register-section" class="lp-section-card lp-register-box">
+      <h2 class="lp-section-title">Event Registration</h2>
+      <% if (isPreview) { %>
+        <p class="lp-muted" style="margin-bottom: 0;">
+          Preview Mode: Ticket categories and your dynamic registration form will appear here once configured in Steps 6–8.
+        </p>
+      <% } else { %>
+        <p class="lp-muted" style="margin-bottom: 0;">Registration form coming in Step 8.</p>
+      <% } %>
+    </section>
+  </main>
+
+  <footer class="lp-footer">
+    <div class="container">
+      Hosted by <strong><%= organization ? organization.name : event.organizerDetails %></strong> &bull; Powered by EventFlow
+    </div>
+  </footer>
+</body>
+</html>

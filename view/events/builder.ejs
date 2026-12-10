@@ -1,0 +1,545 @@
+<%- include('../partials/head', { pageTitle }) %>
+
+<div class="section-header" style="margin-bottom: 1.25rem;">
+  <div>
+    <h1 style="margin: 0; font-size: 1.6rem;">Landing Page Builder</h1>
+    <p class="text-muted text-sm" style="margin: 0.25rem 0 0;">
+      Customize layout, colors, headings, and sections for <strong><%= event.name %></strong> without writing code.
+    </p>
+  </div>
+  <div class="actions-row">
+    <a href="/events/<%= event._id %>/manage" class="btn btn-secondary btn-sm">&larr; Event Hub</a>
+    <a href="/events/<%= event._id %>/preview" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Preview</a>
+  </div>
+</div>
+
+<% if (errors && errors.length > 0) { %>
+  <div class="alert alert-error" role="alert">
+    <ul class="error-list">
+      <% errors.forEach((err) => { %>
+        <li><%= err %></li>
+      <% }) %>
+    </ul>
+  </div>
+<% } %>
+
+<form
+  id="builderForm"
+  action="/events/<%= event._id %>/builder"
+  method="POST"
+  enctype="multipart/form-data"
+>
+  <input type="hidden" name="builderPayload" id="builderPayload" />
+  <input type="hidden" name="submitAction" id="submitAction" value="save" />
+  <input type="hidden" name="removeCustomBanner" id="removeCustomBanner" value="false" />
+
+  <div class="builder-grid">
+    <!-- Left Column: Theme, Hero & Add Section -->
+    <div class="stack-lg">
+      <section class="card">
+        <h2 class="form-section-title" style="margin-top: 0;">Template &amp; Appearance</h2>
+
+        <div class="form-group">
+          <label class="form-label">Page Template</label>
+          <div class="template-picker">
+            <label class="template-option">
+              <input type="radio" name="templateChoice" value="classic" <%= landingPage.template === 'classic' ? 'checked' : '' %> />
+              <div>
+                <strong>Classic Centered</strong>
+                <span class="form-hint">Full-width banner hero + centered section stack</span>
+              </div>
+            </label>
+            <label class="template-option">
+              <input type="radio" name="templateChoice" value="modern" <%= landingPage.template === 'modern' ? 'checked' : '' %> />
+              <div>
+                <strong>Modern Split</strong>
+                <span class="form-hint">Split hero card + bold accent header &amp; grids</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label for="primaryColor" class="form-label">Primary Color</label>
+            <input type="color" id="primaryColor" class="form-control color-input" value="<%= landingPage.theme.primaryColor %>" />
+          </div>
+          <div class="form-group">
+            <label for="accentColor" class="form-label">Accent Color</label>
+            <input type="color" id="accentColor" class="form-control color-input" value="<%= landingPage.theme.accentColor %>" />
+          </div>
+          <div class="form-group">
+            <label for="backgroundColor" class="form-label">Background Color</label>
+            <input type="color" id="backgroundColor" class="form-control color-input" value="<%= landingPage.theme.backgroundColor %>" />
+          </div>
+          <div class="form-group">
+            <label for="textColor" class="form-label">Text Color</label>
+            <input type="color" id="textColor" class="form-control color-input" value="<%= landingPage.theme.textColor %>" />
+          </div>
+        </div>
+
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label for="fontFamily" class="form-label">Font Style</label>
+            <select id="fontFamily" class="form-control">
+              <% fontOptions.forEach((font) => { %>
+                <option value="<%= font.value %>" <%= landingPage.theme.fontFamily === font.value ? 'selected' : '' %>>
+                  <%= font.label %>
+                </option>
+              <% }) %>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="buttonStyle" class="form-label">Button Style</label>
+            <select id="buttonStyle" class="form-control">
+              <option value="rounded" <%= landingPage.theme.buttonStyle === 'rounded' ? 'selected' : '' %>>Rounded</option>
+              <option value="pill" <%= landingPage.theme.buttonStyle === 'pill' ? 'selected' : '' %>>Pill</option>
+              <option value="square" <%= landingPage.theme.buttonStyle === 'square' ? 'selected' : '' %>>Square</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="form-section-title" style="margin-top: 0;">Hero &amp; Highlights</h2>
+
+        <div class="form-group">
+          <label for="heroHeading" class="form-label">Page Heading</label>
+          <input type="text" id="heroHeading" class="form-control" value="<%= landingPage.hero.heading %>" placeholder="Main event headline" />
+        </div>
+
+        <div class="form-group">
+          <label for="heroSubheading" class="form-label">Subheading / Tagline</label>
+          <input type="text" id="heroSubheading" class="form-control" value="<%= landingPage.hero.subheading %>" placeholder="e.g., Annual Tech Summit 2027" />
+        </div>
+
+        <div class="form-group">
+          <label for="heroDescription" class="form-label">Hero Description</label>
+          <textarea id="heroDescription" rows="3" class="form-control" placeholder="Short summary shown at the top of the page..."><%= landingPage.hero.description %></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="customBanner" class="form-label">Custom Hero Banner Image</label>
+          <% if (landingPage.hero.bannerImage) { %>
+            <div class="media-preview" id="bannerPreviewWrap">
+              <img src="<%= landingPage.hero.bannerImage %>" alt="Hero banner" class="preview-banner" />
+              <button type="button" id="removeBannerBtn" class="btn btn-secondary btn-sm" style="margin-top: 0.45rem;">
+                Remove Custom Banner
+              </button>
+            </div>
+          <% } %>
+          <input type="file" id="customBanner" name="customBanner" class="form-control" accept="image/png,image/jpeg,image/webp,image/gif" />
+          <span class="form-hint">Overrides the event banner on the landing page. Max 5 MB.</span>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label">Event Highlights</label>
+          <div id="highlightsList" class="stack-sm"></div>
+          <div class="actions-row" style="margin-top: 0.5rem;">
+            <input type="text" id="newHighlightInput" class="form-control" style="flex: 1;" placeholder="e.g., Free Certificate" />
+            <button type="button" id="addHighlightBtn" class="btn btn-secondary btn-sm">+ Add</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right Column: Sections Builder -->
+    <div class="stack-lg">
+      <section class="card">
+        <div class="section-header">
+          <div>
+            <h2 style="margin: 0; font-size: 1.15rem;">Page Sections</h2>
+            <p class="text-muted text-sm" style="margin: 0.2rem 0 0;">
+              Add, remove, hide, or reorder sections using the up/down buttons.
+            </p>
+          </div>
+        </div>
+
+        <div class="add-section-bar">
+          <select id="addSectionType" class="form-control">
+            <% sectionCatalog.forEach((item) => { %>
+              <option value="<%= item.type %>"><%= item.label %></option>
+            <% }) %>
+          </select>
+          <button type="button" id="addSectionBtn" class="btn btn-primary btn-sm">+ Add Section</button>
+        </div>
+
+        <div id="sectionsContainer" class="stack-sm" style="margin-top: 1rem;"></div>
+      </section>
+
+      <section class="card builder-sticky-actions">
+        <div class="actions-row" style="justify-content: space-between; align-items: center;">
+          <span class="text-muted text-sm">Save changes before previewing or publishing.</span>
+          <div class="actions-row">
+            <button type="submit" class="btn btn-secondary" data-action="save">Save Changes</button>
+            <button type="submit" class="btn btn-primary" data-action="preview">Save &amp; Preview Page</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</form>
+
+<script id="initialLandingData" type="application/json"><%- JSON.stringify(landingPage).replace(/</g, '\\u003c') %></script>
+<script id="sectionCatalogData" type="application/json"><%- JSON.stringify(sectionCatalog).replace(/</g, '\\u003c') %></script>
+
+<script>
+  (function () {
+    const state = JSON.parse(document.getElementById('initialLandingData').textContent);
+    const catalog = JSON.parse(document.getElementById('sectionCatalogData').textContent);
+
+    const highlightsList = document.getElementById('highlightsList');
+    const newHighlightInput = document.getElementById('newHighlightInput');
+    const addHighlightBtn = document.getElementById('addHighlightBtn');
+    const sectionsContainer = document.getElementById('sectionsContainer');
+    const addSectionBtn = document.getElementById('addSectionBtn');
+    const addSectionType = document.getElementById('addSectionType');
+    const builderForm = document.getElementById('builderForm');
+    const builderPayload = document.getElementById('builderPayload');
+    const submitActionInput = document.getElementById('submitAction');
+    const removeBannerBtn = document.getElementById('removeBannerBtn');
+    const removeCustomBannerInput = document.getElementById('removeCustomBanner');
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function createDefaultContent(type) {
+      if (type === 'about') return { body: '' };
+      if (type === 'schedule') return { items: [{ time: '10:00', title: '', description: '' }] };
+      if (type === 'speakers') return { items: [{ name: '', role: '', bio: '', photoUrl: '' }] };
+      if (type === 'sponsors') return { items: [{ name: '', tier: 'Gold', website: '' }] };
+      if (type === 'venue') return { address: '', notes: '', mapLink: '' };
+      if (type === 'faqs') return { items: [{ question: '', answer: '' }] };
+      if (type === 'contact') return { email: '', phone: '', website: '', note: '' };
+      return {};
+    }
+
+    function renderHighlights() {
+      const list = state.hero.highlights || [];
+      if (list.length === 0) {
+        highlightsList.innerHTML = '<p class="text-muted text-sm" style="margin: 0;">No highlights added yet.</p>';
+        return;
+      }
+      highlightsList.innerHTML = list
+        .map(
+          (item, idx) => `
+          <div class="highlight-chip-row">
+            <input type="text" class="form-control" value="${esc(item)}" data-highlight-idx="${idx}" />
+            <button type="button" class="btn btn-secondary btn-sm" data-remove-highlight="${idx}">Remove</button>
+          </div>`
+        )
+        .join('');
+    }
+
+    function renderSectionBody(sec, sIdx) {
+      const c = sec.content || {};
+      if (sec.type === 'about') {
+        return `
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label">About Content</label>
+            <textarea rows="3" class="form-control" data-sec="${sIdx}" data-field="body" placeholder="Tell visitors why this event matters...">${esc(c.body)}</textarea>
+          </div>`;
+      }
+
+      if (sec.type === 'venue') {
+        return `
+          <div class="form-group">
+            <label class="form-label">Venue Address / Platform</label>
+            <input type="text" class="form-control" data-sec="${sIdx}" data-field="address" value="${esc(c.address)}" placeholder="Hall, Campus, or Online Link Info" />
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Directions / Notes</label>
+              <input type="text" class="form-control" data-sec="${sIdx}" data-field="notes" value="${esc(c.notes)}" placeholder="Parking, gate info, etc." />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Google Maps Link (Optional)</label>
+              <input type="url" class="form-control" data-sec="${sIdx}" data-field="mapLink" value="${esc(c.mapLink)}" placeholder="https://maps.google.com/..." />
+            </div>
+          </div>`;
+      }
+
+      if (sec.type === 'contact') {
+        return `
+          <div class="grid grid-2">
+            <div class="form-group">
+              <label class="form-label">Email</label>
+              <input type="email" class="form-control" data-sec="${sIdx}" data-field="email" value="${esc(c.email)}" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Phone</label>
+              <input type="text" class="form-control" data-sec="${sIdx}" data-field="phone" value="${esc(c.phone)}" />
+            </div>
+          </div>
+          <div class="grid grid-2">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Website / Social URL</label>
+              <input type="url" class="form-control" data-sec="${sIdx}" data-field="website" value="${esc(c.website)}" placeholder="https://..." />
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label">Note</label>
+              <input type="text" class="form-control" data-sec="${sIdx}" data-field="note" value="${esc(c.note)}" />
+            </div>
+          </div>`;
+      }
+
+      const items = Array.isArray(c.items) ? c.items : [];
+      let rowsHtml = '';
+
+      if (sec.type === 'schedule') {
+        rowsHtml = items
+          .map(
+            (it, iIdx) => `
+            <div class="repeater-row">
+              <div class="grid grid-2">
+                <input type="text" class="form-control" placeholder="Time (e.g. 10:00 AM)" data-sec="${sIdx}" data-item="${iIdx}" data-key="time" value="${esc(it.time)}" />
+                <input type="text" class="form-control" placeholder="Session Title" data-sec="${sIdx}" data-item="${iIdx}" data-key="title" value="${esc(it.title)}" />
+              </div>
+              <div class="actions-row" style="margin-top: 0.45rem;">
+                <input type="text" class="form-control" style="flex: 1;" placeholder="Short description" data-sec="${sIdx}" data-item="${iIdx}" data-key="description" value="${esc(it.description)}" />
+                <button type="button" class="btn btn-secondary btn-sm" data-remove-item="${sIdx}:${iIdx}">Remove</button>
+              </div>
+            </div>`
+          )
+          .join('');
+      } else if (sec.type === 'speakers') {
+        rowsHtml = items
+          .map(
+            (it, iIdx) => `
+            <div class="repeater-row">
+              <div class="grid grid-2">
+                <input type="text" class="form-control" placeholder="Speaker Name" data-sec="${sIdx}" data-item="${iIdx}" data-key="name" value="${esc(it.name)}" />
+                <input type="text" class="form-control" placeholder="Role / Organization" data-sec="${sIdx}" data-item="${iIdx}" data-key="role" value="${esc(it.role)}" />
+              </div>
+              <div class="actions-row" style="margin-top: 0.45rem;">
+                <input type="text" class="form-control" style="flex: 1;" placeholder="Short bio" data-sec="${sIdx}" data-item="${iIdx}" data-key="bio" value="${esc(it.bio)}" />
+                <input type="url" class="form-control" style="flex: 1;" placeholder="Photo URL (optional)" data-sec="${sIdx}" data-item="${iIdx}" data-key="photoUrl" value="${esc(it.photoUrl)}" />
+                <button type="button" class="btn btn-secondary btn-sm" data-remove-item="${sIdx}:${iIdx}">Remove</button>
+              </div>
+            </div>`
+          )
+          .join('');
+      } else if (sec.type === 'sponsors') {
+        rowsHtml = items
+          .map(
+            (it, iIdx) => `
+            <div class="repeater-row">
+              <div class="grid grid-3">
+                <input type="text" class="form-control" placeholder="Sponsor Name" data-sec="${sIdx}" data-item="${iIdx}" data-key="name" value="${esc(it.name)}" />
+                <input type="text" class="form-control" placeholder="Tier (Gold, Silver...)" data-sec="${sIdx}" data-item="${iIdx}" data-key="tier" value="${esc(it.tier)}" />
+                <div class="actions-row">
+                  <input type="url" class="form-control" style="flex: 1;" placeholder="Website URL" data-sec="${sIdx}" data-item="${iIdx}" data-key="website" value="${esc(it.website)}" />
+                  <button type="button" class="btn btn-secondary btn-sm" data-remove-item="${sIdx}:${iIdx}">&times;</button>
+                </div>
+              </div>
+            </div>`
+          )
+          .join('');
+      } else if (sec.type === 'faqs') {
+        rowsHtml = items
+          .map(
+            (it, iIdx) => `
+            <div class="repeater-row">
+              <input type="text" class="form-control" placeholder="Question" data-sec="${sIdx}" data-item="${iIdx}" data-key="question" value="${esc(it.question)}" style="margin-bottom: 0.45rem;" />
+              <div class="actions-row">
+                <input type="text" class="form-control" style="flex: 1;" placeholder="Answer" data-sec="${sIdx}" data-item="${iIdx}" data-key="answer" value="${esc(it.answer)}" />
+                <button type="button" class="btn btn-secondary btn-sm" data-remove-item="${sIdx}:${iIdx}">Remove</button>
+              </div>
+            </div>`
+          )
+          .join('');
+      }
+
+      return `
+        <div class="stack-sm">
+          ${rowsHtml || '<p class="text-muted text-sm" style="margin: 0;">No items yet. Click Add Item below.</p>'}
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" style="margin-top: 0.65rem;" data-add-item="${sIdx}">+ Add Item</button>`;
+    }
+
+    function renderSections() {
+      const sections = state.sections || [];
+      if (sections.length === 0) {
+        sectionsContainer.innerHTML =
+          '<div class="empty-state"><p style="margin: 0;">No sections added yet. Use the dropdown above to add sections.</p></div>';
+        return;
+      }
+
+      sectionsContainer.innerHTML = sections
+        .map((sec, idx) => {
+          const meta = catalog.find((c) => c.type === sec.type) || { label: sec.type };
+          return `
+            <div class="builder-section-card ${sec.enabled === false ? 'is-muted' : ''}" data-section-index="${idx}">
+              <div class="builder-section-head">
+                <div class="actions-row" style="align-items: center; flex: 1;">
+                  <span class="badge badge-primary">${esc(meta.label)}</span>
+                  <input type="text" class="form-control" style="max-width: 260px;" value="${esc(sec.title)}" data-sec-title="${idx}" placeholder="Section Heading" />
+                </div>
+                <div class="actions-row">
+                  <label class="toggle-inline">
+                    <input type="checkbox" data-sec-enabled="${idx}" ${sec.enabled !== false ? 'checked' : ''} />
+                    <span>Visible</span>
+                  </label>
+                  <button type="button" class="btn btn-secondary btn-sm" data-move-up="${idx}" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-move-down="${idx}" ${idx === sections.length - 1 ? 'disabled' : ''}>&darr;</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-remove-sec="${idx}">Remove</button>
+                </div>
+              </div>
+              <div class="builder-section-body">
+                ${renderSectionBody(sec, idx)}
+              </div>
+            </div>`;
+        })
+        .join('');
+    }
+
+    // Event bindings for highlights
+    addHighlightBtn.addEventListener('click', function () {
+      const val = newHighlightInput.value.trim();
+      if (!val) return;
+      state.hero.highlights = state.hero.highlights || [];
+      state.hero.highlights.push(val);
+      newHighlightInput.value = '';
+      renderHighlights();
+    });
+
+    highlightsList.addEventListener('input', function (e) {
+      const idx = e.target.getAttribute('data-highlight-idx');
+      if (idx !== null) {
+        state.hero.highlights[Number(idx)] = e.target.value;
+      }
+    });
+
+    highlightsList.addEventListener('click', function (e) {
+      const idx = e.target.getAttribute('data-remove-highlight');
+      if (idx !== null) {
+        state.hero.highlights.splice(Number(idx), 1);
+        renderHighlights();
+      }
+    });
+
+    // Add new section
+    addSectionBtn.addEventListener('click', function () {
+      const type = addSectionType.value;
+      const meta = catalog.find((c) => c.type === type);
+      state.sections = state.sections || [];
+      state.sections.push({
+        id: `${type}-${Date.now()}`,
+        type,
+        title: meta ? meta.defaultTitle : type,
+        enabled: true,
+        order: state.sections.length,
+        content: createDefaultContent(type),
+      });
+      renderSections();
+    });
+
+    // Delegate section actions & inputs
+    sectionsContainer.addEventListener('input', function (e) {
+      const t = e.target;
+      if (t.hasAttribute('data-sec-title')) {
+        state.sections[Number(t.getAttribute('data-sec-title'))].title = t.value;
+      } else if (t.hasAttribute('data-field')) {
+        const sIdx = Number(t.getAttribute('data-sec'));
+        const field = t.getAttribute('data-field');
+        state.sections[sIdx].content = state.sections[sIdx].content || {};
+        state.sections[sIdx].content[field] = t.value;
+      } else if (t.hasAttribute('data-item')) {
+        const sIdx = Number(t.getAttribute('data-sec'));
+        const iIdx = Number(t.getAttribute('data-item'));
+        const key = t.getAttribute('data-key');
+        state.sections[sIdx].content.items[iIdx][key] = t.value;
+      }
+    });
+
+    sectionsContainer.addEventListener('change', function (e) {
+      const t = e.target;
+      if (t.hasAttribute('data-sec-enabled')) {
+        const sIdx = Number(t.getAttribute('data-sec-enabled'));
+        state.sections[sIdx].enabled = t.checked;
+        renderSections();
+      }
+    });
+
+    sectionsContainer.addEventListener('click', function (e) {
+      const t = e.target;
+      if (t.hasAttribute('data-move-up')) {
+        const idx = Number(t.getAttribute('data-move-up'));
+        if (idx > 0) {
+          const temp = state.sections[idx - 1];
+          state.sections[idx - 1] = state.sections[idx];
+          state.sections[idx] = temp;
+          renderSections();
+        }
+      } else if (t.hasAttribute('data-move-down')) {
+        const idx = Number(t.getAttribute('data-move-down'));
+        if (idx < state.sections.length - 1) {
+          const temp = state.sections[idx + 1];
+          state.sections[idx + 1] = state.sections[idx];
+          state.sections[idx] = temp;
+          renderSections();
+        }
+      } else if (t.hasAttribute('data-remove-sec')) {
+        const idx = Number(t.getAttribute('data-remove-sec'));
+        state.sections.splice(idx, 1);
+        renderSections();
+      } else if (t.hasAttribute('data-add-item')) {
+        const sIdx = Number(t.getAttribute('data-add-item'));
+        const sec = state.sections[sIdx];
+        const defaults = createDefaultContent(sec.type);
+        sec.content.items = sec.content.items || [];
+        sec.content.items.push(defaults.items[0]);
+        renderSections();
+      } else if (t.hasAttribute('data-remove-item')) {
+        const [sIdx, iIdx] = t.getAttribute('data-remove-item').split(':').map(Number);
+        state.sections[sIdx].content.items.splice(iIdx, 1);
+        renderSections();
+      }
+    });
+
+    if (removeBannerBtn) {
+      removeBannerBtn.addEventListener('click', function () {
+        removeCustomBannerInput.value = 'true';
+        const wrap = document.getElementById('bannerPreviewWrap');
+        if (wrap) wrap.style.display = 'none';
+      });
+    }
+
+    document.querySelectorAll('button[data-action]').forEach((btn) => {
+      btn.addEventListener('click', function () {
+        submitActionInput.value = btn.getAttribute('data-action');
+      });
+    });
+
+    builderForm.addEventListener('submit', function () {
+      const selectedTemplate = document.querySelector('input[name="templateChoice"]:checked');
+      state.template = selectedTemplate ? selectedTemplate.value : 'classic';
+      state.theme = {
+        primaryColor: document.getElementById('primaryColor').value,
+        accentColor: document.getElementById('accentColor').value,
+        backgroundColor: document.getElementById('backgroundColor').value,
+        textColor: document.getElementById('textColor').value,
+        fontFamily: document.getElementById('fontFamily').value,
+        buttonStyle: document.getElementById('buttonStyle').value,
+      };
+      state.hero = {
+        heading: document.getElementById('heroHeading').value.trim(),
+        subheading: document.getElementById('heroSubheading').value.trim(),
+        description: document.getElementById('heroDescription').value.trim(),
+        highlights: (state.hero.highlights || []).map((h) => h.trim()).filter(Boolean),
+      };
+      builderPayload.value = JSON.stringify(state);
+    });
+
+    renderHighlights();
+    renderSections();
+  })();
+</script>
+
+<%- include('../partials/footer') %>

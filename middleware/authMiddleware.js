@@ -1,4 +1,6 @@
+const mongoose = require('mongoose');
 const Organization = require('../model/Organization');
+const Event = require('../model/Event');
 
 /**
  * Store a one-time flash message in the session.
@@ -55,9 +57,37 @@ async function findOwnedDocument(Model, docId, orgId) {
   return Model.findOne({ _id: docId, organization: orgId });
 }
 
+/**
+ * Middleware that loads req.params.id Event and enforces server-side ownership.
+ * Responds with 404 if missing/invalid ID and 403 if owned by another organization.
+ */
+async function requireOwnedEvent(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(404).send('Event not found.');
+    }
+
+    const event = await Event.findById(id);
+    if (!event) {
+      return res.status(404).send('Event not found.');
+    }
+
+    if (!event.organization.equals(req.org._id)) {
+      return res.status(403).send('Forbidden: you do not have access to this event.');
+    }
+
+    req.event = event;
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   setFlash,
   requireAuth,
   redirectIfAuthenticated,
   findOwnedDocument,
+  requireOwnedEvent,
 };

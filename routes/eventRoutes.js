@@ -1,0 +1,359 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const Event = require('../model/Event');
+const upload = require('../config/upload');
+const {
+  requireAuth,
+  requireOwnedEvent,
+  setFlash,
+} = require('../middleware/authMiddleware');
+
+const router = express.Router();
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[0-9+\-\s()]{7,20}$/;
+
+const EVENT_CATEGORIES = [
+  'Conference',
+  'Workshop',
+  'Hackathon',
+  'Seminar',
+  'Cultural',
+  'Sports',
+  'Meetup',
+  'Other',
+];
+
+function deleteStoredUpload(publicUrlPath) {
+  if (!publicUrlPath || !publicUrlPath.startsWith('/uploads/')) return;
+  const filename = path.basename(publicUrlPath);
+  const fullPath = path.join(__dirname, '..', 'Public', 'uploads', filename);
+  fs.unlink(fullPath, () => {});
+}
+
+function cleanupUploadedMedia(files) {
+  if (!files) return;
+  ['banner', 'logo'].forEach((field) => {
+    if (files[field] && files[field][0]) {
+      deleteStoredUpload(`/uploads/${files[field][0].filename}`);
+    }
+  });
+}
+
+function handleEventMediaUpload(req, res, next) {
+  upload.fields([
+    { name: 'banner', maxCount: 1 },
+    { name: 'logo', maxCount: 1 },
+  ])(req, res, (err) => {
+    if (err) {
+      req.uploadError = err.message || 'Failed to upload event media.';
+    }
+    next();
+  });
+}
+
+function slugify(text) {
+  const base = (text || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return base || 'event';
+}
+
+async function generateUniqueSlug(name, excludeEventId = null) {
+  const baseSlug = slugify(name);
+  let candidate = baseSlug;
+  let counter = 1;
+
+  while (true) {
+    const query = { slug: candidate };
+    if (excludeEventId) {
+      query._id = { $ne: excludeEventId };
+    }
+    const existing = await Event.exists(query);
+    if (!existing) return candidate;
+
+    counter += 1;
+    if (counter <= 10) {
+      candidate = `${baseSlug}-${counter}`;
+    } else {
+      candidate = `${baseSlug}-${crypto.randomBytes(3).toString('hex')}`;
+    }
+  }
+}
+
+function validateEventInput(body) {
+  const errors = [];
+
+  const name = (body.name || '').trim();
+  const category = (body.category || '').trim();
+  const description = (body.description || '').trim();
+  const dateStr = (body.date || '').trim();
+  const startTime = (body.startTime || '').trim();
+  const endTime = (body.endTime || '').trim();
+  const mode = body.mode === 'online' ? 'online' : body.mode === 'offline' ? 'offline' : '';
+  const venue = (body.venue || '').trim();
+  const organizerDetails = (body.organizerDetails || '').trim();
+  const contactEmail = (body.contactEmail || '').trim().toLowerCase();
+  const contactPhone = (body.contactPhone || '').trim();
+
+  if (name.length < 3 || name.length > 150) {
+    errors.push('Event name must be between 3 and 150 characters.');
+  }
+  if (!category) {
+    errors.push('Event category is required.');
+  }
+  if (description.length < 10) {
+    errors.push('Event description must be at least 10 characters.');
+  }
+
+  const parsedDate = dateStr ? new Date(dateStr) : null;
+  if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
+    errors.push('Please select a valid event date.');
+  }
+
+  if (!startTime) {
+    errors.push('Start time is required.');
+  }
+  if (!endTime) {
+    errors.push('End time is required.');
+  }
+  if (startTime && endTime && endTime <= startTime) {
+    errors.push('End time must be later than start time.');
+  }
+
+  if (!mode) {
+    errors.push('Please select whether the event is online or offline.');
+  }
+  if (!venue) {
+    errors.push('Venue or meeting location is required.');
+  }
+  if (!organizerDetails) {
+    errors.push('Organizer details are required.');
+  }
+  if (!EMAIL_REGEX.test(contactEmail)) {
+    errors.push('Please enter a valid contact email address.');
+  }
+  if (!PHONE_REGEX.test(contactPhone)) {
+    errors.push('Please enter a valid contact phone number.');
+  }
+
+  return {
+    errors,
+    clean: {
+      name,
+      category,
+      description,
+      date: parsedDate,
+      dateInput: dateStr,
+      startTime,
+      endTime,
+      mode,
+      venue,
+      organizerDetails,
+      contactEmail,
+      contactPhone,
+    },
+  };
+}
+
+function formatDateInput(dateValue) {
+  if (!dateValue) return '';
+  const d = new Date(dateValue);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().split('T')[0];
+}
+
+// All event management routes require authenticated organization
+router.use(requireAuth);
+
+// GET /events -> dashboard
+router.get('/', (_req, res) => {
+  res.redirect('/dashboard');
+});
+
+// GET /events/new -> create event form
+router.get('/new', (req, res) => {
+  res.render('events/form', {
+    pageTitle: 'Create Event',
+    isEdit: false,
+    categories: EVENT_CATEGORIES,
+    errors: [],
+    eventData: {
+      organizerDetails: req.org.name,
+      contactEmail: req.org.email,
+      contactPhone: req.org.phone,
+      mode: 'offline',
+    },
+  });
+});
+
+// POST /events -> create event
+router.post('/', handleEventMediaUpload, async (req, res, next) => {
+  try {
+    const { errors, clean } = validateEventInput(req.body);
+    if (req.uploadError) {
+      errors.unshift(req.uploadError);
+    }
+
+    if (errors.length > 0) {
+      cleanupUploadedMedia(req.files);
+      return res.status(400).render('events/form', {
+        pageTitle: 'Create Event',
+        isEdit: false,
+        categories: EVENT_CATEGORIES,
+        errors,
+        eventData: {
+          ...clean,
+          date: clean.dateInput,
+        },
+      });
+    }
+
+    const slug = await generateUniqueSlug(clean.name);
+    const bannerFile = req.files && req.files.banner ? req.files.banner[0] : null;
+    const logoFile = req.files && req.files.logo ? req.files.logo[0] : null;
+
+    const event = await Event.create({
+      organization: req.org._id,
+      name: clean.name,
+      slug,
+      category: clean.category,
+      description: clean.description,
+      date: clean.date,
+      startTime: clean.startTime,
+      endTime: clean.endTime,
+      mode: clean.mode,
+      venue: clean.venue,
+      organizerDetails: clean.organizerDetails,
+      contactEmail: clean.contactEmail,
+      contactPhone: clean.contactPhone,
+      banner: bannerFile ? `/uploads/${bannerFile.filename}` : '',
+      logo: logoFile ? `/uploads/${logoFile.filename}` : '',
+      status: 'draft',
+    });
+
+    setFlash(req, 'success', `Event "${event.name}" created as a draft.`);
+    return res.redirect(`/events/${event._id}/manage`);
+  } catch (err) {
+    cleanupUploadedMedia(req.files);
+    return next(err);
+  }
+});
+
+// GET /events/:id/manage -> event hub (expanded in Steps 5-9)
+router.get('/:id/manage', requireOwnedEvent, (req, res) => {
+  res.render('events/manage', {
+    pageTitle: `Manage: ${req.event.name}`,
+    event: req.event,
+  });
+});
+
+// GET /events/:id/edit -> edit event form
+router.get('/:id/edit', requireOwnedEvent, (req, res) => {
+  const ev = req.event;
+  res.render('events/form', {
+    pageTitle: `Edit: ${ev.name}`,
+    isEdit: true,
+    categories: EVENT_CATEGORIES,
+    errors: [],
+    eventData: {
+      _id: ev._id,
+      name: ev.name,
+      category: ev.category,
+      description: ev.description,
+      date: formatDateInput(ev.date),
+      startTime: ev.startTime,
+      endTime: ev.endTime,
+      mode: ev.mode,
+      venue: ev.venue,
+      organizerDetails: ev.organizerDetails,
+      contactEmail: ev.contactEmail,
+      contactPhone: ev.contactPhone,
+      banner: ev.banner,
+      logo: ev.logo,
+      slug: ev.slug,
+    },
+  });
+});
+
+// POST /events/:id/edit -> update event
+router.post('/:id/edit', requireOwnedEvent, handleEventMediaUpload, async (req, res, next) => {
+  try {
+    const ev = req.event;
+    const { errors, clean } = validateEventInput(req.body);
+    if (req.uploadError) {
+      errors.unshift(req.uploadError);
+    }
+
+    if (errors.length > 0) {
+      cleanupUploadedMedia(req.files);
+      return res.status(400).render('events/form', {
+        pageTitle: `Edit: ${ev.name}`,
+        isEdit: true,
+        categories: EVENT_CATEGORIES,
+        errors,
+        eventData: {
+          _id: ev._id,
+          ...clean,
+          date: clean.dateInput,
+          banner: ev.banner,
+          logo: ev.logo,
+          slug: ev.slug,
+        },
+      });
+    }
+
+    const bannerFile = req.files && req.files.banner ? req.files.banner[0] : null;
+    const logoFile = req.files && req.files.logo ? req.files.logo[0] : null;
+
+    if (bannerFile) {
+      deleteStoredUpload(ev.banner);
+      ev.banner = `/uploads/${bannerFile.filename}`;
+    }
+    if (logoFile) {
+      deleteStoredUpload(ev.logo);
+      ev.logo = `/uploads/${logoFile.filename}`;
+    }
+
+    ev.name = clean.name;
+    ev.category = clean.category;
+    ev.description = clean.description;
+    ev.date = clean.date;
+    ev.startTime = clean.startTime;
+    ev.endTime = clean.endTime;
+    ev.mode = clean.mode;
+    ev.venue = clean.venue;
+    ev.organizerDetails = clean.organizerDetails;
+    ev.contactEmail = clean.contactEmail;
+    ev.contactPhone = clean.contactPhone;
+
+    await ev.save();
+    setFlash(req, 'success', `Event "${ev.name}" updated successfully.`);
+    return res.redirect(`/events/${ev._id}/manage`);
+  } catch (err) {
+    cleanupUploadedMedia(req.files);
+    return next(err);
+  }
+});
+
+// POST /events/:id/delete -> delete owned event
+router.post('/:id/delete', requireOwnedEvent, async (req, res, next) => {
+  try {
+    const ev = req.event;
+    deleteStoredUpload(ev.banner);
+    deleteStoredUpload(ev.logo);
+    await Event.deleteOne({ _id: ev._id, organization: req.org._id });
+    setFlash(req, 'success', `Event "${ev.name}" deleted.`);
+    return res.redirect('/dashboard');
+  } catch (err) {
+    return next(err);
+  }
+});
+
+module.exports = router;
