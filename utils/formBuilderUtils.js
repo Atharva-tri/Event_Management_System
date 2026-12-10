@@ -244,6 +244,11 @@ function validateSubmissionAgainstForm(formFields, submittedFieldsObj = {}) {
           }
         } else if ((field.type === 'dropdown' || field.type === 'radio') && !field.options.includes(cleanValue)) {
           errors.push(`${field.label} has an invalid option selected.`);
+        } else if (field.type === 'date') {
+          const dateValue = new Date(`${cleanValue}T00:00:00`);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanValue) || Number.isNaN(dateValue.getTime())) {
+            errors.push(`${field.label} must be a valid date.`);
+          }
         }
 
         if (field.type === 'short_text' || field.type === 'long_text') {
@@ -253,6 +258,9 @@ function validateSubmissionAgainstForm(formFields, submittedFieldsObj = {}) {
           if (field.validation?.maxLength && cleanValue.length > field.validation.maxLength) {
             errors.push(`${field.label} cannot exceed ${field.validation.maxLength} characters.`);
           }
+        }
+        if (['short_text', 'long_text', 'email', 'phone'].includes(field.type) && field.validation?.maxLength && cleanValue.length > field.validation.maxLength) {
+          errors.push(`${field.label} cannot exceed ${field.validation.maxLength} characters.`);
         }
       }
     }

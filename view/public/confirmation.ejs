@@ -1,0 +1,11 @@
+<%- include('../partials/head', { pageTitle }) %>
+<section class="card" style="max-width:680px;margin:2rem auto;text-align:center;padding:2.5rem 1.5rem">
+  <span class="badge badge-success">Registration confirmed</span>
+  <h1><%= event.name %></h1>
+  <p>Thank you, <strong><%= registration.participantName %></strong>. Your seat is reserved.</p>
+  <p>Ticket: <strong><%= registration.ticketCategoryName %></strong></p>
+  <p>Confirmation ID: <code><%= registration.registrationId %></code></p>
+  <% if (emailSent) { %><p>Confirmation details were sent to <%= registration.participantEmail %>.</p><% } else { %><p>Keep your confirmation ID for your records.</p><% } %>
+  <a class="btn btn-primary" href="/event/<%= event.slug %>">Return to event</a>
+</section>
+<%- include('../partials/footer') %>

@@ -29,6 +29,9 @@
     year: 'numeric',
   });
   const activeSections = (landingPage.sections || []).filter((s) => s.enabled !== false);
+  const registrationBadge = availability.registrationState === 'open' ? 'Open'
+    : availability.registrationState === 'upcoming' ? 'Upcoming'
+    : availability.registrationState === 'sold_out' ? 'Sold Out' : 'Closed';
 %>
 <body
   class="lp-root lp-template-<%= landingPage.template || 'classic' %>"
@@ -66,7 +69,7 @@
               <% } %>
               <span><%= organization ? organization.name : event.organizerDetails %></span>
             </div>
-            <p class="lp-subheading"><%= hero.subheading || event.category %></p>
+            <p class="lp-subheading"><%= hero.subheading || event.category %> &bull; <span class="badge <%= availability.canRegister ? 'badge-success' : 'badge-warning' %>"><%= registrationBadge %></span></p>
             <h1 class="lp-heading"><%= hero.heading || event.name %></h1>
             <% if (hero.description) { %>
               <p class="lp-description"><%= hero.description %></p>
@@ -110,7 +113,7 @@
               <% } %>
               <span><%= organization ? organization.name : event.organizerDetails %></span>
             </div>
-            <p class="lp-subheading"><%= hero.subheading || event.category %></p>
+            <p class="lp-subheading"><%= hero.subheading || event.category %> &bull; <span class="badge <%= availability.canRegister ? 'badge-success' : 'badge-warning' %>"><%= registrationBadge %></span></p>
             <h1 class="lp-heading"><%= hero.heading || event.name %></h1>
             <% if (hero.description) { %>
               <p class="lp-description" style="margin-left: auto; margin-right: auto;"><%= hero.description %></p>
@@ -137,7 +140,7 @@
   </header>
 
   <main class="container lp-main">
-    <% activeSections.forEach((sec) => { const c = sec.content || {}; %>
+    <% activeSections.sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((sec) => { const c = sec.content || {}; %>
       <section class="lp-section-card" data-section-type="<%= sec.type %>">
         <h2 class="lp-section-title"><%= sec.title %></h2>
 
@@ -261,11 +264,24 @@
           stateMessage: 'Ticket categories are not configured yet.',
           eventRemaining: 0,
         };
+        const formErrors = typeof regErrors !== 'undefined' && regErrors ? regErrors : [];
+        const chosenTicketId = typeof selectedTicketId !== 'undefined' ? String(selectedTicketId || '') : '';
+        const firstOpenIdx = (avail.categories || []).findIndex((c) => !c.isSoldOut);
       %>
       <% if (isPreview) { %>
         <p class="lp-muted" style="margin-top: 0;">
           Preview Mode: Live seat availability &amp; your dynamic registration form are shown below.
         </p>
+      <% } %>
+
+      <% if (formErrors.length > 0) { %>
+        <div class="alert alert-error" role="alert">
+          <ul class="error-list">
+            <% formErrors.forEach((err) => { %>
+              <li><%= err %></li>
+            <% }) %>
+          </ul>
+        </div>
       <% } %>
 
       <% if (!avail.canRegister) { %>
@@ -278,19 +294,28 @@
         </div>
       <% } %>
 
-      <form onsubmit="event.preventDefault(); alert('Submission is disabled in preview mode.');">
+      <form
+        id="publicRegisterForm"
+        action="<%= isPreview ? '#' : `/event/${event.slug}/register` %>"
+        method="POST"
+        novalidate
+      >
         <% if (avail.categories && avail.categories.length > 0) { %>
           <div class="form-group">
             <label class="form-label">Select Ticket Category *</label>
             <div class="lp-ticket-grid">
-              <% avail.categories.forEach((cat, idx) => { %>
+              <% avail.categories.forEach((cat, idx) => {
+                const isSelected = chosenTicketId
+                  ? String(cat._id) === chosenTicketId
+                  : idx === firstOpenIdx;
+              %>
                 <label class="lp-ticket-card <%= cat.isSoldOut ? 'lp-ticket-soldout' : '' %>">
                   <input
                     type="radio"
                     name="ticketCategoryId"
                     value="<%= cat._id %>"
                     <%= cat.isSoldOut || !avail.canRegister ? 'disabled' : '' %>
-                    <%= !cat.isSoldOut && avail.canRegister && idx === 0 ? 'checked' : '' %>
+                    <%= !cat.isSoldOut && avail.canRegister && isSelected ? 'checked' : '' %>
                     required
                   />
                   <div style="flex: 1;">
@@ -307,6 +332,7 @@
                 </label>
               <% }) %>
             </div>
+            <span class="field-error" id="ticketError"></span>
           </div>
         <% } %>
 
@@ -328,5 +354,93 @@
       Hosted by <strong><%= organization ? organization.name : event.organizerDetails %></strong> &bull; Powered by EventFlow
     </div>
   </footer>
+
+  <script>
+    (function () {
+      const form = document.getElementById('publicRegisterForm');
+      if (!form) return;
+      const isPreview = <%= isPreview ? 'true' : 'false' %>;
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const phoneRegex = /^[0-9+\-\s()]{7,20}$/;
+
+      form.addEventListener('submit', function (event) {
+        if (isPreview) {
+          event.preventDefault();
+          alert('Submission is disabled in preview mode.');
+          return;
+        }
+
+        let valid = true;
+        const ticketErr = document.getElementById('ticketError');
+        if (ticketErr) ticketErr.textContent = '';
+
+        const ticketInputs = form.querySelectorAll('input[name="ticketCategoryId"]');
+        if (ticketInputs.length > 0) {
+          const checkedTicket = form.querySelector('input[name="ticketCategoryId"]:checked');
+          if (!checkedTicket) {
+            if (ticketErr) ticketErr.textContent = 'Please select a ticket category.';
+            valid = false;
+          }
+        }
+
+        form.querySelectorAll('[data-dyn-field]').forEach((group) => {
+          const fieldId = group.getAttribute('data-dyn-field');
+          const type = group.getAttribute('data-field-type');
+          const required = group.getAttribute('data-required') === 'true';
+          const errEl = group.querySelector(`[data-dyn-error="${fieldId}"]`);
+          if (errEl) errEl.textContent = '';
+
+          if (type === 'checkbox') {
+            const checkedCount = group.querySelectorAll('input[type="checkbox"]:checked').length;
+            if (required && checkedCount === 0) {
+              if (errEl) errEl.textContent = 'Please select at least one option.';
+              valid = false;
+            }
+          } else if (type === 'radio') {
+            const checked = group.querySelector('input[type="radio"]:checked');
+            if (required && !checked) {
+              if (errEl) errEl.textContent = 'Please select an option.';
+              valid = false;
+            }
+          } else {
+            const input = group.querySelector('input, textarea, select');
+            if (!input) return;
+            input.classList.remove('is-invalid');
+            const val = input.value.trim();
+
+            if (required && !val) {
+              input.classList.add('is-invalid');
+              if (errEl) errEl.textContent = 'This field is required.';
+              valid = false;
+            } else if (val) {
+              if (type === 'email' && !emailRegex.test(val)) {
+                input.classList.add('is-invalid');
+                if (errEl) errEl.textContent = 'Please enter a valid email address.';
+                valid = false;
+              } else if (type === 'phone' && !phoneRegex.test(val)) {
+                input.classList.add('is-invalid');
+                if (errEl) errEl.textContent = 'Please enter a valid phone number.';
+                valid = false;
+              } else if (!input.checkValidity()) {
+                input.classList.add('is-invalid');
+                if (errEl) errEl.textContent = input.validationMessage || 'Invalid value.';
+                valid = false;
+              }
+            }
+          }
+        });
+
+        if (!valid) {
+          event.preventDefault();
+        } else {
+          const submitButton = form.querySelector('button[type="submit"]');
+          if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = 'Submitting…';
+          }
+        }
+      });
+    })();
+  </script>
 </body>
 </html>

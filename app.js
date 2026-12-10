@@ -12,6 +12,7 @@ const eventRoutes = require('./routes/eventRoutes');
 const builderRoutes = require('./routes/builderRoutes');
 const formBuilderRoutes = require('./routes/formBuilderRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
+const publicRoutes = require('./routes/publicRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -73,6 +74,7 @@ app.use('/events', eventRoutes);
 app.use('/events', builderRoutes);
 app.use('/events', formBuilderRoutes);
 app.use('/events', ticketRoutes);
+app.use('/event', publicRoutes);
 
 app.get('/health', (_req, res) => {
   const readyState = mongoose.connection.readyState;
@@ -84,14 +86,22 @@ app.get('/health', (_req, res) => {
 
 // 404 handler
 app.use((req, res) => {
-  res.status(404).send(`Not Found: ${req.originalUrl}`);
+  res.status(404).render('public/error', {
+    pageTitle: 'Page not found', statusCode: 404,
+    message: 'The page you requested could not be found.',
+  });
 });
 
 // Global error handler
 app.use((err, _req, res, _next) => {
   console.error(err);
   const status = err.status || 500;
-  res.status(status).send(err.message || 'Internal Server Error');
+  if (res.headersSent) return;
+  res.status(status).render('public/error', {
+    pageTitle: status >= 500 ? 'Something went wrong' : 'Request could not be completed',
+    statusCode: status,
+    message: status >= 500 ? 'Please try again in a moment.' : err.message,
+  });
 });
 
 async function startServer() {

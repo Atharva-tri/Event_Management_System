@@ -58,11 +58,127 @@
     <p style="margin: 1rem 0 0.75rem;"><%= event.description %></p>
     <p class="text-muted text-sm" style="margin: 0;">
       <strong>Organizer:</strong> <%= event.organizerDetails %> &bull;
-      <strong>Contact:</strong> <%= event.contactEmail %> / <%= event.contactPhone %> &bull;
-      <strong>Public Slug:</strong> <code>/event/<%= event.slug %></code>
+      <strong>Contact:</strong> <%= event.contactEmail %> / <%= event.contactPhone %>
     </p>
   </div>
 </section>
+
+<section class="card" style="margin-bottom: 1.5rem;">
+  <div class="section-header">
+    <div>
+      <h2 style="margin: 0; font-size: 1.15rem;">Publishing &amp; Public Link</h2>
+      <p class="text-muted text-sm" style="margin: 0.2rem 0 0;">
+        Shareable URL: <code id="publicSlugPath">/event/<%= event.slug %></code>
+        <% if (event.status === 'draft') { %>
+          &mdash; <em>Unpublished (hidden from public visitors)</em>
+        <% } %>
+      </p>
+    </div>
+    <div class="actions-row">
+      <% if (event.status !== 'draft' && !event.isTakenDown) { %>
+        <a href="/event/<%= event.slug %>" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Open Public Page</a>
+        <button type="button" id="copyPublicUrlBtn" class="btn btn-secondary btn-sm">Copy Link</button>
+      <% } %>
+      <% if (event.status === 'draft') { %>
+        <form action="/events/<%= event._id %>/status" method="POST" style="display: inline;">
+          <input type="hidden" name="status" value="published" />
+          <button type="submit" class="btn btn-primary btn-sm">Publish Event</button>
+        </form>
+      <% } else if (event.status === 'published') { %>
+        <form action="/events/<%= event._id %>/status" method="POST" style="display: inline;">
+          <input type="hidden" name="status" value="draft" />
+          <button type="submit" class="btn btn-secondary btn-sm">Unpublish</button>
+        </form>
+        <form action="/events/<%= event._id %>/status" method="POST" style="display: inline;">
+          <input type="hidden" name="status" value="closed" />
+          <button type="submit" class="btn btn-secondary btn-sm">Close Registrations</button>
+        </form>
+        <form action="/events/<%= event._id %>/status" method="POST" onsubmit="return confirm('Mark this event as cancelled?');" style="display: inline;">
+          <input type="hidden" name="status" value="cancelled" />
+          <button type="submit" class="btn btn-danger btn-sm">Cancel Event</button>
+        </form>
+      <% } else { %>
+        <form action="/events/<%= event._id %>/status" method="POST" style="display: inline;">
+          <input type="hidden" name="status" value="published" />
+          <button type="submit" class="btn btn-primary btn-sm">Re-open &amp; Publish</button>
+        </form>
+        <form action="/events/<%= event._id %>/status" method="POST" style="display: inline;">
+          <input type="hidden" name="status" value="draft" />
+          <button type="submit" class="btn btn-secondary btn-sm">Move to Draft</button>
+        </form>
+      <% } %>
+    </div>
+  </div>
+</section>
+
+<section class="grid grid-3" style="margin-bottom:1.5rem">
+  <div class="card"><span class="text-muted text-sm">Total registrations</span><h2><%= totalRegistrations %></h2></div>
+  <div class="card"><span class="text-muted text-sm">Seats remaining</span><h2><%= seatsRemaining %></h2></div>
+  <div class="card"><span class="text-muted text-sm">Public page</span><p><a href="/event/<%= event.slug %>">/event/<%= event.slug %></a></p></div>
+</section>
+
+<section class="card" style="margin-bottom:1.5rem">
+  <h2>Ticket categories</h2>
+  <% if (ticketCategories.length) { %>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Category</th><th>Registered</th><th>Capacity</th><th>Remaining</th></tr></thead><tbody>
+    <% ticketCategories.forEach((ticket) => { %><tr><td><%= ticket.name %></td><td><%= ticket.registeredCount %></td><td><%= ticket.quantity %></td><td><%= ticket.remaining %></td></tr><% }) %>
+    </tbody></table></div>
+  <% } else { %><p class="text-muted">No ticket categories configured yet.</p><% } %>
+</section>
+
+<section class="card" style="margin-bottom:1.5rem">
+  <div class="section-header"><div><h2>Participants</h2><p class="text-muted text-sm"><%= registrations.length %> registration(s)</p></div>
+    <a href="/events/<%= event._id %>/export-csv" class="btn btn-secondary btn-sm">Export CSV</a>
+  </div>
+  <div class="grid grid-3" style="margin-bottom:1rem">
+    <input class="form-control" id="participantSearch" placeholder="Search name, email, phone" aria-label="Search participants" />
+    <select class="form-control" id="participantTicket"><option value="">All ticket categories</option><% ticketCategories.forEach((t) => { %><option value="<%= t.name %>"><%= t.name %></option><% }) %></select>
+    <input class="form-control" id="participantDate" type="date" aria-label="Filter by registration date" />
+  </div>
+  <% if (registrations.length) { %>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Participant</th><th>Ticket</th><th>Registered</th><th>Full details</th></tr></thead><tbody id="participantRows">
+    <% registrations.forEach((person) => { %>
+      <tr data-search="<%= `${person.participantName} ${person.participantEmail} ${person.participantPhone}`.toLowerCase() %>" data-ticket="<%= person.ticketCategoryName %>" data-date="<%= new Date(person.createdAt).toISOString().slice(0,10) %>">
+        <td><strong><%= person.participantName %></strong><br/><a href="mailto:<%= person.participantEmail %>"><%= person.participantEmail %></a><% if (person.participantPhone) { %><br/><%= person.participantPhone %><% } %></td>
+        <td><%= person.ticketCategoryName %></td><td><%= new Date(person.createdAt).toLocaleString('en-IN') %></td>
+        <td><details><summary><%= person.registrationId %></summary><dl><% person.responses.forEach((answer) => { %><dt><strong><%= answer.label %></strong></dt><dd><%= Array.isArray(answer.value) ? answer.value.join(', ') : answer.value %></dd><% }) %></dl></details></td>
+      </tr>
+    <% }) %>
+  </tbody></table></div>
+  <% } else { %><p class="text-muted">No registrations yet. Participants will appear here after registering.</p><% } %>
+</section>
+
+<script>
+  (() => {
+    const search = document.getElementById('participantSearch');
+    const ticket = document.getElementById('participantTicket');
+    const date = document.getElementById('participantDate');
+    const filter = () => document.querySelectorAll('#participantRows tr').forEach((row) => {
+      row.hidden = !(row.dataset.search.includes(search.value.toLowerCase()) && (!ticket.value || row.dataset.ticket === ticket.value) && (!date.value || row.dataset.date === date.value));
+    });
+    [search, ticket, date].forEach((el) => { el?.addEventListener('input', filter); el?.addEventListener('change', filter); });
+    document.querySelectorAll('form').forEach((form) => form.addEventListener('submit', () => {
+      const button = form.querySelector('button[type="submit"]');
+      if (button) { button.disabled = true; button.dataset.label = button.textContent; button.textContent = 'Working…'; }
+    }));
+  })();
+</script>
+
+<script>
+  (function () {
+    const copyBtn = document.getElementById('copyPublicUrlBtn');
+    if (!copyBtn) return;
+    copyBtn.addEventListener('click', function () {
+      const fullUrl = window.location.origin + '/event/<%= event.slug %>';
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(fullUrl).then(() => {
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy Link'; }, 1800);
+        });
+      }
+    });
+  })();
+</script>
 
 <section class="grid grid-2">
   <div class="card">

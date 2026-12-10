@@ -144,6 +144,7 @@ const eventSchema = new mongoose.Schema(
       min: 0,
       default: 0,
     },
+    registrationsCount: { type: Number, min: 0, default: 0 },
     registrationStartDate: {
       type: Date,
       default: null,

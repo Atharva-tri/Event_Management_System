@@ -248,12 +248,52 @@ router.post('/', handleEventMediaUpload, async (req, res, next) => {
   }
 });
 
-// GET /events/:id/manage -> event hub (expanded in Steps 5-9)
-router.get('/:id/manage', requireOwnedEvent, (req, res) => {
-  res.render('events/manage', {
-    pageTitle: `Manage: ${req.event.name}`,
-    event: req.event,
-  });
+// GET /events/:id/manage -> event hub and participant management
+router.get('/:id/manage', requireOwnedEvent, async (req, res, next) => {
+  try {
+    const [registrations, ticketCategories] = await Promise.all([
+      Registration.find({ event: req.event._id }).sort({ createdAt: -1 }).lean(),
+      TicketCategory.find({ event: req.event._id }).sort({ createdAt: 1 }).lean(),
+    ]);
+    const totalCapacity = ticketCategories.reduce((sum, item) => sum + item.quantity, 0);
+    res.render('events/manage', {
+      pageTitle: `Manage: ${req.event.name}`,
+      event: req.event,
+      registrations,
+      ticketCategories: ticketCategories.map((item) => ({
+        ...item,
+        remaining: Math.max(0, item.quantity - item.registeredCount),
+      })),
+      totalRegistrations: registrations.length,
+      seatsRemaining: Math.max(
+        0,
+        (req.event.maxRegistrations > 0
+          ? Math.min(totalCapacity, req.event.maxRegistrations)
+          : totalCapacity) - registrations.length
+      ),
+    });
+  } catch (err) { next(err); }
+});
+
+function csvCell(value) {
+  const text = String(value == null ? '' : value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+router.get('/:id/export-csv', requireOwnedEvent, async (req, res, next) => {
+  try {
+    const registrations = await Registration.find({ event: req.event._id }).sort({ createdAt: 1 }).lean();
+    const headers = ['Registration ID', 'Name', 'Email', 'Phone', 'Ticket Category', 'Registered At'];
+    const responseHeaders = [...headers, ...new Set(registrations.flatMap((item) => item.responses.map((answer) => answer.label)))];
+    const rows = registrations.map((item) => {
+      const answers = Object.fromEntries(item.responses.map((answer) => [answer.label, Array.isArray(answer.value) ? answer.value.join('; ') : answer.value]));
+      return [item.registrationId, item.participantName, item.participantEmail, item.participantPhone, item.ticketCategoryName, item.createdAt.toISOString(), ...responseHeaders.slice(headers.length).map((label) => answers[label] || '')];
+    });
+    const csv = [responseHeaders, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${req.event.slug}-participants.csv"`);
+    return res.send(`\uFEFF${csv}`);
+  } catch (err) { return next(err); }
 });
 
 // GET /events/:id/edit -> edit event form
@@ -340,6 +380,40 @@ router.post('/:id/edit', requireOwnedEvent, handleEventMediaUpload, async (req, 
     return res.redirect(`/events/${ev._id}/manage`);
   } catch (err) {
     cleanupUploadedMedia(req.files);
+    return next(err);
+  }
+});
+
+const ALLOWED_STATUS_TRANSITIONS = new Set(['draft', 'published', 'closed', 'cancelled']);
+
+// POST /events/:id/status -> publish, unpublish, close registrations, or cancel
+router.post('/:id/status', requireOwnedEvent, async (req, res, next) => {
+  try {
+    const ev = req.event;
+    const nextStatus = String(req.body.status || '').trim();
+
+    if (!ALLOWED_STATUS_TRANSITIONS.has(nextStatus)) {
+      setFlash(req, 'error', 'Invalid event status requested.');
+      return res.redirect(`/events/${ev._id}/manage`);
+    }
+
+    if (ev.isTakenDown && nextStatus === 'published') {
+      setFlash(req, 'error', 'This event was taken down by an administrator and cannot be published.');
+      return res.redirect(`/events/${ev._id}/manage`);
+    }
+
+    ev.status = nextStatus;
+    await ev.save();
+
+    const statusMessages = {
+      published: `Event "${ev.name}" is now published at /event/${ev.slug}.`,
+      draft: `Event "${ev.name}" unpublished and moved back to draft.`,
+      closed: `Registrations for "${ev.name}" are now closed.`,
+      cancelled: `Event "${ev.name}" has been marked as cancelled.`,
+    };
+    setFlash(req, 'success', statusMessages[nextStatus]);
+    return res.redirect(`/events/${ev._id}/manage`);
+  } catch (err) {
     return next(err);
   }
 });
