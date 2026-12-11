@@ -1,0 +1,59 @@
+<%- include('../partials/head', { pageTitle }) %>
+
+<div class="discover-page">
+  <section class="discover-hero" aria-labelledby="discover-title">
+    <div class="discover-hero-copy">
+      <span class="home-eyebrow"><span class="home-eyebrow-dot"></span> GOOD THINGS ARE HAPPENING</span>
+      <h1 id="discover-title">Find your next <span>great day out.</span></h1>
+      <p>Explore upcoming gatherings, workshops, talks, and more from Eventova organizers.</p>
+    </div>
+    <div class="discover-hero-note"><span aria-hidden="true">✦</span><strong>Make a little room for something new.</strong><small>Browse local and online events, then save your seat in a few steps.</small></div>
+  </section>
+
+  <form class="discover-filters" action="/discover" method="GET" role="search">
+    <label class="discover-search-field">
+      <span class="sr-only">Search events, categories, or places</span>
+      <span aria-hidden="true">⌕</span>
+      <input type="search" name="q" value="<%= filters.search %>" placeholder="Search events, categories, or places" maxlength="80" />
+    </label>
+    <label class="discover-category-field">
+      <span class="sr-only">Event category</span>
+      <select class="form-control" name="category">
+        <option value="">All categories</option>
+        <% categories.forEach((category) => { %><option value="<%= category %>" <%= filters.category === category ? 'selected' : '' %>><%= category %></option><% }) %>
+      </select>
+    </label>
+    <label class="discover-available-toggle"><input type="checkbox" name="available" value="1" <%= filters.availableOnly ? 'checked' : '' %> /><span>Seats available now</span></label>
+    <button class="btn btn-primary" type="submit">Find events <span aria-hidden="true">→</span></button>
+    <% if (filters.search || filters.category || filters.availableOnly) { %><a class="discover-clear" href="/discover">Clear</a><% } %>
+  </form>
+
+  <section class="discover-results" aria-labelledby="discover-results-title">
+    <div class="discover-results-heading">
+      <div><span class="home-eyebrow">A GOOD PLACE TO START</span><h2 id="discover-results-title"><%= filters.availableOnly ? 'Events with seats available' : (filters.search || filters.category ? 'Your event matches' : 'Coming up soon') %></h2></div>
+      <span class="discover-result-count"><%= events.length %> <%= events.length === 1 ? 'event' : 'events' %></span>
+    </div>
+
+    <% if (events.length) { %>
+      <div class="discovery-grid">
+        <% events.forEach((eventCard) => { %>
+          <%- include('../partials/discovery-event-card', eventCard) %>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="discover-empty-state">
+        <span class="discover-empty-icon" aria-hidden="true">⌕</span>
+        <h3>No events found just yet</h3>
+        <p><%= filters.search || filters.category || filters.availableOnly ? 'Try a different search or clear your filters to see every upcoming event.' : 'New gatherings are being planned now. Check back soon, or start one of your own.' %></p>
+        <% if (filters.search || filters.category || filters.availableOnly) { %><a class="btn btn-secondary" href="/discover">See all upcoming events</a><% } else if (!currentOrg) { %><a class="btn btn-primary" href="/signup">Create an event</a><% } else { %><a class="btn btn-primary" href="/events/new">Create an event</a><% } %>
+      </div>
+    <% } %>
+  </section>
+
+  <section class="discover-organizer-cta">
+    <div><span class="home-eyebrow">HOSTING SOMETHING?</span><h2>Your next event belongs here.</h2><p>Build a page, open registration, and make it easy for people to find you.</p></div>
+    <% if (currentOrg) { %><a class="btn btn-primary" href="/events/new">Create an event <span aria-hidden="true">→</span></a><% } else { %><a class="btn btn-primary" href="/signup">Start with Eventova <span aria-hidden="true">→</span></a><% } %>
+  </section>
+</div>
+
+<%- include('../partials/footer') %>

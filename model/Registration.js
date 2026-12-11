@@ -48,7 +48,7 @@ const registrationSchema = new mongoose.Schema(
     },
     participantEmail: {
       type: String,
-      required: true,
+      default: '',
       trim: true,
       lowercase: true,
       index: true,

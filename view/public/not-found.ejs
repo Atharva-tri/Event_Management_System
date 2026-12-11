@@ -1,12 +1,12 @@
 <%- include('../partials/head', { pageTitle }) %>
 
-<section class="card" style="max-width: 620px; margin: 2rem auto; text-align: center; padding: 2.5rem 1.5rem;">
-  <span class="badge badge-neutral">404 &bull; Event Unavailable</span>
-  <h1 style="margin: 0.75rem 0 0.5rem;">Event Page Not Found</h1>
-  <p class="text-muted" style="margin: 0 0 1.5rem;">
-    This event link may be unpublished, expired, or incorrect. Please check the URL with the event organizer.
-  </p>
-  <a href="/" class="btn btn-primary">Go to Home</a>
+<section class="status-page-card">
+  <div class="status-page-icon" aria-hidden="true">?</div>
+  <span class="badge badge-neutral">404 &bull; Event unavailable</span>
+  <p class="eyebrow">Looks like this link took a detour</p>
+  <h1>We can’t find this event page</h1>
+  <p class="text-muted">The event may be unpublished, closed, or the link may have a typo. Check the URL with the organizer, or head back to Eventova.</p>
+  <div class="actions-row status-page-actions"><a href="/" class="btn btn-primary">Go to Eventova</a><a href="javascript:history.back()" class="btn btn-secondary">Go back</a></div>
 </section>
 
 <%- include('../partials/footer') %>

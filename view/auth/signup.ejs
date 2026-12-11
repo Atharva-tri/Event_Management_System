@@ -1,11 +1,16 @@
 <%- include('../partials/head', { pageTitle }) %>
 
-<div class="auth-wrapper">
+<div class="auth-wrapper auth-signup">
   <div class="card">
     <div class="auth-header">
       <h1>Create Organization Account</h1>
       <p>Sign up to create events, customize landing pages, and collect registrations.</p>
     </div>
+    <div class="signup-callout">
+      <span class="signup-callout-icon" aria-hidden="true">✦</span>
+      <div><strong>Your event toolkit, in one place</strong><p>Build a polished page, set a fair capacity, and keep every guest response easy to find.</p></div>
+    </div>
+    <div class="signup-value-row" aria-label="What you get with Eventova"><span>Event pages</span><span>Custom forms</span><span>Guest management</span></div>
 
     <% if (errors && errors.length > 0) { %>
       <div class="alert alert-error" role="alert">

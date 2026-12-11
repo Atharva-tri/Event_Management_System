@@ -7,15 +7,9 @@ const {
   setFlash,
 } = require('../middleware/authMiddleware');
 const { computeTicketAvailability } = require('../utils/ticketUtils');
+const { formatLocalDateInput } = require('../utils/dateInput');
 
 const router = express.Router();
-
-function formatDateInput(dateVal) {
-  if (!dateVal) return '';
-  const d = new Date(dateVal);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toISOString().split('T')[0];
-}
 
 function parseStartOfDay(dateStr) {
   if (!dateStr) return null;
@@ -46,8 +40,8 @@ async function renderTicketsPage(req, res, statusCode = 200, errors = [], oldCat
     availability,
     settingsInput: {
       maxRegistrations: event.maxRegistrations || 0,
-      registrationStartDate: formatDateInput(event.registrationStartDate),
-      registrationEndDate: formatDateInput(event.registrationEndDate),
+      registrationStartDate: formatLocalDateInput(event.registrationStartDate),
+      registrationEndDate: formatLocalDateInput(event.registrationEndDate),
     },
     oldCategory,
     errors,

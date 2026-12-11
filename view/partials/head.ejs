@@ -3,34 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><%= typeof pageTitle !== 'undefined' ? `${pageTitle} | EventFlow` : 'EventFlow — Event Management Platform' %></title>
+  <meta name="theme-color" content="#000000" />
+  <title><%= typeof pageTitle !== 'undefined' ? `${pageTitle} | Eventova` : 'Eventova — Event Management Platform' %></title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,200..1000;1,200..1000&amp;family=Oswald:wght@200..700&amp;display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/motion.js?v=2" defer></script>
 </head>
 <body>
-  <div class="page-wrapper">
+  <div class="page-wrapper" id="page-top">
     <header class="navbar">
-      <div class="container navbar-inner">
+      <div class="container navbar-inner has-menu-toggle">
         <a href="/" class="brand">
-          <span class="brand-mark">EF</span>
-          <span>EventFlow</span>
+          <span class="brand-mark"><img src="/image/logo-mark.png" alt="" aria-hidden="true" /></span>
+          <span>Eventova</span>
         </a>
-        <nav class="nav-links">
-          <a href="/" class="nav-link">Home</a>
+        <input class="nav-menu-check" type="checkbox" id="eventova-menu-toggle" aria-label="Show site navigation" />
+        <label class="nav-menu-button" for="eventova-menu-toggle" aria-hidden="true"><span></span><span></span><span></span></label>
+        <nav class="nav-links" aria-label="Main navigation">
+          <div class="nav-group nav-group-left">
+            <a href="/" class="nav-link <%= currentPath === '/' ? 'is-active' : '' %>" <% if (currentPath === '/') { %>aria-current="page"<% } %>>Home</a>
+            <a href="/discover" class="nav-link <%= currentPath === '/discover' ? 'is-active' : '' %>" <% if (currentPath === '/discover') { %>aria-current="page"<% } %>>Discover events</a>
+            <a href="/features" class="nav-link">Features</a>
+            <a href="/help" class="nav-link">Help</a>
+          </div>
+          <div class="nav-group nav-group-right">
           <% if (currentOrg) { %>
-            <a href="/dashboard" class="nav-link">Dashboard</a>
+            <a href="/dashboard" class="nav-link nav-link-dashboard <%= currentPath.startsWith('/dashboard') ? 'is-active' : '' %>" <% if (currentPath.startsWith('/dashboard')) { %>aria-current="page"<% } %>>Dashboard <span class="nav-action-arrow" aria-hidden="true">→</span></a>
             <span class="nav-org">
               <% if (currentOrg.logo) { %>
-                <img src="<%= currentOrg.logo %>" alt="<%= currentOrg.name %> logo" class="nav-avatar" />
+                <img src="<%= currentOrg.logo %>" alt="<%= currentOrg.name %> logo" class="nav-avatar" onerror="this.onerror=null; this.src='/image/logo-mark.png'" />
               <% } %>
-              <span><%= currentOrg.name %></span>
+              <span class="nav-org-name"><%= currentOrg.name %></span>
             </span>
-            <form action="/logout" method="POST" style="display: inline;">
-              <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+            <form action="/logout" method="POST" class="nav-logout-form">
+              <button type="submit" class="btn btn-secondary btn-sm nav-logout-button">Logout</button>
             </form>
           <% } else { %>
             <a href="/login" class="nav-link">Login</a>
-            <a href="/signup" class="btn btn-primary btn-sm">Sign Up</a>
+            <a href="/signup" class="btn btn-primary btn-sm nav-signup">Sign Up <span aria-hidden="true">→</span></a>
           <% } %>
+          </div>
         </nav>
       </div>
     </header>

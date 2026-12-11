@@ -1,6 +1,6 @@
 <%- include('../partials/head', { pageTitle }) %>
 
-<div class="section-header" style="margin-bottom: 1.25rem;">
+<div class="section-header page-intro" style="margin-bottom: 1.25rem;">
   <div>
     <h1 style="margin: 0; font-size: 1.6rem;">Landing Page Builder</h1>
     <p class="text-muted text-sm" style="margin: 0.25rem 0 0;">
@@ -12,6 +12,14 @@
     <a href="/events/<%= event._id %>/preview" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Open Preview</a>
   </div>
 </div>
+
+<%- include('../partials/event-setup-steps', { eventId: event._id, currentStep: 'landing' }) %>
+
+<section class="event-content-note" aria-label="Landing page design guidance">
+  <span class="event-content-note-icon" aria-hidden="true">02</span>
+  <div><strong>Give guests a reason to keep reading.</strong><p>Lead with the event promise, use highlights for the details people ask about, and order sections to answer questions naturally. Preview on mobile before you publish.</p></div>
+  <span class="event-content-note-tag">Design tip</span>
+</section>
 
 <% if (errors && errors.length > 0) { %>
   <div class="alert alert-error" role="alert">
@@ -36,7 +44,7 @@
   <div class="builder-grid">
     <!-- Left Column: Theme, Hero & Add Section -->
     <div class="stack-lg">
-      <section class="card">
+      <section class="card form-card">
         <h2 class="form-section-title" style="margin-top: 0;">Template &amp; Appearance</h2>
 
         <div class="form-group">
@@ -100,7 +108,7 @@
         </div>
       </section>
 
-      <section class="card">
+      <section class="card form-card">
         <h2 class="form-section-title" style="margin-top: 0;">Hero &amp; Highlights</h2>
 
         <div class="form-group">
@@ -145,7 +153,7 @@
 
     <!-- Right Column: Sections Builder -->
     <div class="stack-lg">
-      <section class="card">
+      <section class="card form-card">
         <div class="section-header">
           <div>
             <h2 style="margin: 0; font-size: 1.15rem;">Page Sections</h2>
@@ -199,6 +207,7 @@
     const submitActionInput = document.getElementById('submitAction');
     const removeBannerBtn = document.getElementById('removeBannerBtn');
     const removeCustomBannerInput = document.getElementById('removeCustomBanner');
+    let draggedSectionIndex = null;
 
     function esc(str) {
       return String(str || '')
@@ -375,9 +384,10 @@
         .map((sec, idx) => {
           const meta = catalog.find((c) => c.type === sec.type) || { label: sec.type };
           return `
-            <div class="builder-section-card ${sec.enabled === false ? 'is-muted' : ''}" data-section-index="${idx}">
+            <div class="builder-section-card ${sec.enabled === false ? 'is-muted' : ''}" data-section-index="${idx}" draggable="true">
               <div class="builder-section-head">
                 <div class="actions-row" style="align-items: center; flex: 1;">
+                  <span class="section-drag-handle" title="Drag to reorder" aria-label="Drag section to reorder">⠿</span>
                   <span class="badge badge-primary">${esc(meta.label)}</span>
                   <input type="text" class="form-control" style="max-width: 260px;" value="${esc(sec.title)}" data-sec-title="${idx}" placeholder="Section Heading" />
                 </div>
@@ -398,6 +408,42 @@
         })
         .join('');
     }
+
+    sectionsContainer.addEventListener('dragstart', function (event) {
+      if (!event.target.closest('.section-drag-handle')) { event.preventDefault(); return; }
+      const card = event.target.closest('[data-section-index]');
+      draggedSectionIndex = card ? Number(card.dataset.sectionIndex) : null;
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(draggedSectionIndex));
+      }
+      card?.classList.add('is-dragging');
+    });
+
+    sectionsContainer.addEventListener('dragover', function (event) {
+      const card = event.target.closest('[data-section-index]');
+      if (draggedSectionIndex === null || !card) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    });
+
+    sectionsContainer.addEventListener('drop', function (event) {
+      const card = event.target.closest('[data-section-index]');
+      if (draggedSectionIndex === null || !card) return;
+      event.preventDefault();
+      const targetIndex = Number(card.dataset.sectionIndex);
+      if (targetIndex !== draggedSectionIndex) {
+        const [moved] = state.sections.splice(draggedSectionIndex, 1);
+        state.sections.splice(targetIndex, 0, moved);
+        renderSections();
+      }
+      draggedSectionIndex = null;
+    });
+
+    sectionsContainer.addEventListener('dragend', function () {
+      draggedSectionIndex = null;
+      sectionsContainer.querySelectorAll('.is-dragging').forEach((card) => card.classList.remove('is-dragging'));
+    });
 
     // Event bindings for highlights
     addHighlightBtn.addEventListener('click', function () {

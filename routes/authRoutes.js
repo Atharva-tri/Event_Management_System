@@ -3,6 +3,7 @@ const path = require('path');
 const express = require('express');
 const Organization = require('../model/Organization');
 const upload = require('../config/upload');
+const { uploadImage, deleteCloudinaryImage } = require('../config/cloudinary');
 const {
   setFlash,
   redirectIfAuthenticated,
@@ -17,6 +18,10 @@ const PHONE_REGEX = /^[0-9+\-\s()]{7,20}$/;
  * Remove an uploaded file if validation or persistence fails.
  */
 function cleanupUploadedFile(file) {
+  if (file?.secure_url) {
+    deleteCloudinaryImage(file.secure_url).catch((err) => console.error('Cloudinary organization logo cleanup failed:', err.message));
+    return;
+  }
   if (!file || !file.filename) return;
   const fullPath = path.join(__dirname, '..', 'Public', 'uploads', file.filename);
   fs.unlink(fullPath, () => {});
@@ -100,6 +105,7 @@ router.get('/signup', redirectIfAuthenticated, (_req, res) => {
 
 // POST /signup
 router.post('/signup', redirectIfAuthenticated, handleLogoUpload, async (req, res, next) => {
+  let organizationCreated = false;
   try {
     const { errors, clean } = validateSignupInput(req.body);
     if (req.uploadError) {
@@ -132,7 +138,21 @@ router.post('/signup', redirectIfAuthenticated, handleLogoUpload, async (req, re
       });
     }
 
-    const logoPath = req.file ? `/uploads/${req.file.filename}` : '';
+    let logoPath = '';
+    if (req.file) {
+      try {
+        const uploadedLogo = await uploadImage(req.file, 'eventflow/organizations');
+        logoPath = uploadedLogo.secure_url;
+      } catch (uploadErr) {
+        console.error('Organization logo upload failed:', uploadErr.message);
+        return res.status(502).render('auth/signup', {
+          pageTitle: 'Organization Sign Up',
+          errors: ['We could not save the organization logo. Check Cloudinary settings and try again.'],
+          oldInput,
+        });
+      }
+    }
+
     const organization = await Organization.create({
       name: clean.name,
       email: clean.email,
@@ -141,12 +161,13 @@ router.post('/signup', redirectIfAuthenticated, handleLogoUpload, async (req, re
       logo: logoPath,
       description: clean.description,
     });
+    organizationCreated = true;
 
     await establishOrgSession(req, organization);
     setFlash(req, 'success', `Welcome, ${organization.name}! Your organization account is ready.`);
     return res.redirect('/dashboard');
   } catch (err) {
-    cleanupUploadedFile(req.file);
+    if (!organizationCreated) cleanupUploadedFile(req.file);
     return next(err);
   }
 });

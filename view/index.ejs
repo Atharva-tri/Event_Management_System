@@ -1,34 +1,123 @@
 <%- include('partials/head', { pageTitle: 'Home' }) %>
 
-<section class="hero-box">
-  <span class="badge badge-primary">Event Management &amp; Registration</span>
-  <h1>Create Events, Build Landing Pages &amp; Collect Registrations</h1>
-  <p>
-    Launch custom public event pages without writing code, configure ticket categories, and manage every participant from your organization dashboard.
-  </p>
-  <div class="actions-row">
-    <% if (currentOrg) { %>
-      <a href="/dashboard" class="btn btn-primary">Go to Dashboard</a>
-    <% } else { %>
-      <a href="/signup" class="btn btn-primary">Register Organization</a>
-      <a href="/login" class="btn btn-secondary">Organization Login</a>
-    <% } %>
-  </div>
-</section>
+<div class="home-page">
+  <section class="home-hero">
+    <div class="home-hero-copy">
+      <span class="home-eyebrow"><span class="home-eyebrow-dot"></span> UPCOMING EVENTS, HAPPENING HERE</span>
+      <h1>Find your next <span>great day out.</span></h1>
+      <p class="home-lede">
+        Discover workshops, talks, and gatherings from local organizers. Find something you love and save your seat in just a few steps.
+      </p>
+      <form class="home-event-search" action="/discover" method="GET" role="search">
+        <label class="sr-only" for="home-event-search">Search upcoming events</label>
+        <span aria-hidden="true">⌕</span>
+        <input id="home-event-search" type="search" name="q" placeholder="Find workshops, talks, and more" maxlength="80" />
+        <button class="btn btn-primary" type="submit">Explore <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="actions-row home-actions">
+        <% if (currentOrg) { %>
+          <a href="/discover" class="btn btn-primary">Explore events <span aria-hidden="true">&rarr;</span></a>
+          <a href="/dashboard" class="btn btn-secondary">Go to your dashboard</a>
+        <% } else { %>
+          <a href="/discover" class="btn btn-primary">Explore events <span aria-hidden="true">&rarr;</span></a>
+          <a href="/signup" class="btn btn-secondary">Host an event</a>
+        <% } %>
+      </div>
+      <div class="home-assurance"><span aria-hidden="true">✓</span> Live public events <span class="home-assurance-divider">·</span> Clear seat availability <span class="home-assurance-divider">·</span> Free registration</div>
+    </div>
 
-<section class="grid grid-3">
-  <div class="card">
-    <h3>Organization Accounts</h3>
-    <p>Secure authentication with hashed passwords, session persistence, and strict server-side ownership checks.</p>
-  </div>
-  <div class="card">
-    <h3>Landing Page Builder</h3>
-    <p>Customize sections, colors, fonts, schedules, speakers, and FAQs with a live preview before publishing.</p>
-  </div>
-  <div class="card">
-    <h3>Dynamic Forms &amp; Tickets</h3>
-    <p>Build custom participant registration forms with ticket category capacities and automated confirmation emails.</p>
-  </div>
-</section>
+    <div class="home-preview-wrap">
+      <% if (featuredEvents && featuredEvents.length) { const spotlight = featuredEvents[0]; %>
+        <article class="home-spotlight-event">
+          <a class="home-spotlight-art" href="/event/<%= encodeURIComponent(spotlight.event.slug) %>" aria-label="View <%= spotlight.event.name %>">
+            <% if (spotlight.image) { %><img src="<%= spotlight.image %>" alt="" /><% } else { %><span class="home-spotlight-kicker">EVENTOVA PICKS</span><span class="home-spotlight-category"><%= spotlight.event.category %></span><span class="home-spotlight-mark" aria-hidden="true">✳</span><% } %>
+            <span class="home-spotlight-photo-badge"><%= spotlight.registrationLabel %></span>
+          </a>
+          <div class="home-spotlight-body">
+            <span class="home-eyebrow">A GOOD ONE TO START WITH</span>
+            <h2><a href="/event/<%= encodeURIComponent(spotlight.event.slug) %>"><%= spotlight.event.name %></a></h2>
+            <div class="home-spotlight-meta"><span>◷ <%= new Date(spotlight.event.date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) %> · <%= spotlight.event.startTime %></span><span><%= spotlight.event.mode === 'online' ? '⌘ Online' : '⌖ ' + spotlight.event.venue %></span></div>
+            <p><%= spotlight.event.description %></p>
+            <span class="home-spotlight-seats"><% if (spotlight.availability.canRegister) { %><%= spotlight.availability.eventRemaining %> <%= spotlight.availability.eventRemaining === 1 ? 'seat' : 'seats' %> left<% } else { %><%= spotlight.registrationLabel %><% } %></span>
+            <a class="home-spotlight-link" href="/event/<%= encodeURIComponent(spotlight.event.slug) %>">See event details <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      <% } else { %>
+        <div class="home-spotlight-empty">
+          <span class="home-spotlight-empty-icon" aria-hidden="true">✳</span>
+          <span class="home-eyebrow">YOUR NEXT GOOD PLAN</span>
+          <h2>New events are on the way.</h2>
+          <p>When organizers publish, you’ll find their upcoming events here with real dates and seat availability.</p>
+          <a class="btn btn-primary" href="/discover">Browse upcoming events <span aria-hidden="true">→</span></a>
+        </div>
+      <% } %>
+    </div>
+  </section>
+
+  <section class="home-discovery" aria-labelledby="home-discovery-title">
+    <div class="discover-results-heading">
+      <div><span class="home-eyebrow">FIND YOUR PEOPLE</span><h2 id="home-discovery-title">More events worth stepping out for</h2><p>Fresh ideas, good company, and a reason to put something on the calendar.</p></div>
+      <a class="btn btn-secondary" href="/discover">Explore all events <span aria-hidden="true">→</span></a>
+    </div>
+    <% if (featuredEvents && featuredEvents.length) { %>
+      <div class="discovery-grid discovery-grid-home">
+        <% featuredEvents.slice(0, 6).forEach((eventCard) => { %>
+          <%- include('partials/discovery-event-card', eventCard) %>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="home-discovery-empty"><span aria-hidden="true">✳</span><div><strong>Fresh plans are taking shape.</strong><p>There are no published upcoming events to show yet. Check back soon, or explore the full directory.</p></div><a href="/discover">Explore all events <span aria-hidden="true">→</span></a></div>
+    <% } %>
+  </section>
+
+  <section class="home-capabilities" aria-label="Eventova capabilities">
+    <div class="home-section-intro">
+      <span class="home-eyebrow">FROM FIRST IDEA TO FINAL GUEST</span>
+      <h2>Plan it. Share it. Bring people together.</h2>
+      <p>Create your event page, welcome registrations, and keep every detail organized in one place.</p>
+    </div>
+    <div class="home-feature-grid">
+      <article class="home-feature">
+        <span class="home-feature-index">01</span>
+        <div class="home-feature-icon" aria-hidden="true">↗</div>
+        <h3>A page that feels like yours</h3>
+        <p>Shape the look, choose your sections, and publish a shareable event page.</p>
+        <span class="home-feature-link">Landing page builder</span>
+      </article>
+      <article class="home-feature">
+        <span class="home-feature-index">02</span>
+        <div class="home-feature-icon" aria-hidden="true">☷</div>
+        <h3>Forms built around your event</h3>
+        <p>Ask the right questions with flexible fields and free ticket categories.</p>
+        <span class="home-feature-link">Forms &amp; tickets</span>
+      </article>
+      <article class="home-feature">
+        <span class="home-feature-index">03</span>
+        <div class="home-feature-icon" aria-hidden="true">⌕</div>
+        <h3>People, all in one place</h3>
+        <p>Find participant details, follow registrations, and export your attendee list.</p>
+        <span class="home-feature-link">Participant management</span>
+      </article>
+    </div>
+  </section>
+
+  <section class="home-workflow" aria-labelledby="home-workflow-title">
+    <div class="home-section-intro">
+      <span class="home-eyebrow">A CLEAR PATH, AT YOUR PACE</span>
+      <h2 id="home-workflow-title">Good events come together one step at a time.</h2>
+      <p>Start with the essentials. Add the polish when you’re ready. Your event workspace keeps the whole plan connected.</p>
+    </div>
+    <div class="home-workflow-grid">
+      <article><span>01</span><h3>Set the scene</h3><p>Add the date, place, event story, and the visuals guests will remember.</p></article>
+      <article><span>02</span><h3>Shape the guest journey</h3><p>Arrange your page, choose useful questions, and decide how many seats to open.</p></article>
+      <article><span>03</span><h3>Welcome your people</h3><p>Publish one clear link, confirm each registration, and keep the attendee list close.</p></article>
+    </div>
+  </section>
+
+  <section class="home-bottom-cta">
+    <div><span class="home-eyebrow">YOUR NEXT EVENT STARTS HERE</span><h2>Ready when you are.</h2><p>Create an event and make it your own.</p></div>
+    <% if (currentOrg) { %><a href="/events/new" class="btn btn-primary">Create an event <span aria-hidden="true">&rarr;</span></a><% } else { %><a href="/signup" class="btn btn-primary">Get started <span aria-hidden="true">&rarr;</span></a><% } %>
+  </section>
+</div>
 
 <%- include('partials/footer') %>

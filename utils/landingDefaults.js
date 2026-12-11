@@ -1,6 +1,7 @@
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
 
 const FONT_OPTIONS = [
+  { label: 'EventFlow Sans (Oswald)', value: "'Oswald', system-ui, sans-serif" },
   { label: 'Clean Sans (Inter)', value: 'Inter, system-ui, sans-serif' },
   { label: 'Modern Geometric (Poppins)', value: "'Poppins', system-ui, sans-serif" },
   { label: 'Editorial Serif (Playfair Display)', value: "'Playfair Display', Georgia, serif" },
@@ -31,10 +32,10 @@ function buildDefaultLandingPage(event) {
     initialized: false,
     template: 'classic',
     theme: {
-      primaryColor: '#4f46e5',
-      accentColor: '#0ea5e9',
-      backgroundColor: '#f8fafc',
-      textColor: '#0f172a',
+      primaryColor: '#14213d',
+      accentColor: '#995b00',
+      backgroundColor: '#e5e5e5',
+      textColor: '#14213d',
       fontFamily: FONT_OPTIONS[0].value,
       buttonStyle: 'rounded',
     },
@@ -259,12 +260,12 @@ function sanitizeLandingPayload(payload, bannerImagePath) {
     initialized: true,
     template: safeTemplate,
     theme: {
-      primaryColor: HEX_COLOR_REGEX.test(rawTheme.primaryColor) ? rawTheme.primaryColor : '#4f46e5',
-      accentColor: HEX_COLOR_REGEX.test(rawTheme.accentColor) ? rawTheme.accentColor : '#0ea5e9',
+      primaryColor: HEX_COLOR_REGEX.test(rawTheme.primaryColor) ? rawTheme.primaryColor : '#14213d',
+      accentColor: HEX_COLOR_REGEX.test(rawTheme.accentColor) ? rawTheme.accentColor : '#995b00',
       backgroundColor: HEX_COLOR_REGEX.test(rawTheme.backgroundColor)
         ? rawTheme.backgroundColor
-        : '#f8fafc',
-      textColor: HEX_COLOR_REGEX.test(rawTheme.textColor) ? rawTheme.textColor : '#0f172a',
+        : '#e5e5e5',
+      textColor: HEX_COLOR_REGEX.test(rawTheme.textColor) ? rawTheme.textColor : '#14213d',
       fontFamily: VALID_FONTS.has(rawTheme.fontFamily)
         ? rawTheme.fontFamily
         : FONT_OPTIONS[0].value,

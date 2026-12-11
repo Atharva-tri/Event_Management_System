@@ -1,0 +1,28 @@
+<article class="discovery-card motion-reveal">
+  <a class="discovery-card-visual" href="/event/<%= encodeURIComponent(event.slug) %>" aria-label="View <%= event.name %>">
+    <% if (image) { %>
+      <img src="<%= image %>" alt="" loading="lazy" />
+    <% } else { %>
+      <span class="discovery-visual-kicker">EVENTOVA PICKS</span>
+      <span class="discovery-visual-category"><%= event.category %></span>
+      <span class="discovery-visual-mark" aria-hidden="true">✳</span>
+    <% } %>
+    <span class="discovery-category"><%= event.category %></span>
+  </a>
+  <div class="discovery-card-body">
+    <div class="discovery-card-status-row">
+      <span class="discovery-status discovery-status-<%= registrationClass %>"><%= registrationLabel %></span>
+      <span class="discovery-free-label">Free registration</span>
+    </div>
+    <h3><a href="/event/<%= encodeURIComponent(event.slug) %>"><%= event.name %></a></h3>
+    <p class="discovery-card-description"><%= event.description %></p>
+    <div class="discovery-card-meta">
+      <span><span aria-hidden="true">◷</span><%= new Date(event.date).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) %> · <%= event.startTime %></span>
+      <span><span aria-hidden="true"><%= event.mode === 'online' ? '⌘' : '⌖' %></span><%= event.mode === 'online' ? 'Online event' : event.venue %></span>
+    </div>
+    <div class="discovery-card-foot">
+      <span class="discovery-organizer"><% if (event.organization.logo) { %><img src="<%= event.organization.logo %>" alt="" loading="lazy" /><% } %><%= event.organization.name %></span>
+      <span class="discovery-seats"><% if (availability.canRegister) { %><%= availability.eventRemaining %> <%= availability.eventRemaining === 1 ? 'seat' : 'seats' %> left<% } else if (availability.registrationState === 'sold_out') { %>Sold out<% } else { %>View details<% } %> <span aria-hidden="true">→</span></span>
+    </div>
+  </div>
+</article>

@@ -16,22 +16,33 @@ const {
 const { resolveFormFields } = require('../utils/formBuilderUtils');
 const TicketCategory = require('../model/TicketCategory');
 const { computeTicketAvailability } = require('../utils/ticketUtils');
+const { uploadImage, deleteCloudinaryImage } = require('../config/cloudinary');
 
 const router = express.Router();
 
 function deleteStoredUploadIfUnique(publicUrlPath, event) {
-  if (!publicUrlPath || !publicUrlPath.startsWith('/uploads/')) return;
+  if (!publicUrlPath) return;
   // Do not remove the file if it is still used as the event's main banner or logo
   if (publicUrlPath === event.banner || publicUrlPath === event.logo) return;
+  if (publicUrlPath.startsWith('https://res.cloudinary.com/')) {
+    deleteCloudinaryImage(publicUrlPath).catch((err) => console.error('Cloudinary image deletion failed:', err.message));
+    return;
+  }
+  if (!publicUrlPath.startsWith('/uploads/')) return;
   const filename = path.basename(publicUrlPath);
   const fullPath = path.join(__dirname, '..', 'Public', 'uploads', filename);
   fs.unlink(fullPath, () => {});
 }
 
 function handleCustomBannerUpload(req, res, next) {
-  upload.single('customBanner')(req, res, (err) => {
+  upload.single('customBanner')(req, res, async (err) => {
     if (err) {
       req.uploadError = err.message || 'Failed to upload custom banner.';
+      return next();
+    }
+    if (req.file) {
+      try { await uploadImage(req.file, `eventflow/events/${req.params.id || 'unknown'}/landing`); }
+      catch (uploadErr) { req.uploadError = 'Cloudinary could not store the landing-page banner. Check the Cloudinary credentials and try again.'; }
     }
     next();
   });
@@ -75,7 +86,7 @@ router.post('/:id/builder', requireOwnedEvent, handleCustomBannerUpload, async (
       parsedPayload = req.body.builderPayload ? JSON.parse(req.body.builderPayload) : {};
     } catch (_e) {
       if (req.file) {
-        deleteStoredUploadIfUnique(`/uploads/${req.file.filename}`, event);
+        deleteStoredUploadIfUnique(req.file.secure_url, event);
       }
       return res.status(400).render('events/builder', {
         pageTitle: `Landing Page Builder: ${event.name}`,
@@ -95,7 +106,7 @@ router.post('/:id/builder', requireOwnedEvent, handleCustomBannerUpload, async (
       nextBanner = '';
     } else if (req.file) {
       deleteStoredUploadIfUnique(previousBanner, event);
-      nextBanner = `/uploads/${req.file.filename}`;
+      nextBanner = req.file.secure_url;
     }
 
     event.landingPage = sanitizeLandingPayload(parsedPayload, nextBanner);
@@ -109,7 +120,7 @@ router.post('/:id/builder', requireOwnedEvent, handleCustomBannerUpload, async (
     return res.redirect(`/events/${event._id}/builder`);
   } catch (err) {
     if (req.file) {
-      deleteStoredUploadIfUnique(`/uploads/${req.file.filename}`, req.event || {});
+      deleteStoredUploadIfUnique(req.file.secure_url, req.event || {});
     }
     return next(err);
   }

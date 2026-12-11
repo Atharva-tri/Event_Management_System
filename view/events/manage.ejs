@@ -63,6 +63,8 @@
   </div>
 </section>
 
+<%- include('../partials/event-setup-steps', { eventId: event._id, currentStep: 'publish' }) %>
+
 <section class="card" style="margin-bottom: 1.5rem;">
   <div class="section-header">
     <div>
@@ -117,6 +119,11 @@
   <div class="card"><span class="text-muted text-sm">Public page</span><p><a href="/event/<%= event.slug %>">/event/<%= event.slug %></a></p></div>
 </section>
 
+<section class="manage-guide" aria-label="Participant management tip">
+  <div><span class="home-eyebrow">KEEP THE GUEST LIST USEFUL</span><strong>Find the detail you need, then take the list with you.</strong><p>Search by name, email, or phone; narrow the list by ticket or date; open a participant to review their full answers.</p></div>
+  <a href="/events/<%= event._id %>/export-csv" class="btn btn-secondary btn-sm">Export attendee list <span aria-hidden="true">↓</span></a>
+</section>
+
 <section class="card" style="margin-bottom:1.5rem">
   <h2>Ticket categories</h2>
   <% if (ticketCategories.length) { %>
@@ -125,6 +132,29 @@
     </tbody></table></div>
   <% } else { %><p class="text-muted">No ticket categories configured yet.</p><% } %>
 </section>
+
+<section class="card" style="margin-bottom:1.5rem">
+  <h2>Registrations over time</h2>
+  <% if (registrationTimeline.length) { %>
+    <div style="position:relative;height:280px"><canvas id="registrationChart" aria-label="Registrations per day" role="img"></canvas></div>
+  <% } else { %><p class="text-muted">The chart will appear once this event receives registrations.</p><% } %>
+</section>
+
+<% if (registrationTimeline.length) { %>
+<script src="/vendor/chartjs/chart.umd.js"></script>
+<script>
+  new Chart(document.getElementById('registrationChart'), {
+    type: 'line',
+    data: {
+      labels: <%- JSON.stringify(registrationTimeline.map((point) => point._id)) %>,
+      datasets: [{ label: 'Registrations', data: <%- JSON.stringify(registrationTimeline.map((point) => point.count)) %>,
+        borderColor: '#14213d', backgroundColor: 'rgba(252,163,17,.2)', pointBackgroundColor: '#fca311', tension: .3, fill: true }],
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } },
+  });
+</script>
+<% } %>
 
 <section class="card" style="margin-bottom:1.5rem">
   <div class="section-header"><div><h2>Participants</h2><p class="text-muted text-sm"><%= registrations.length %> registration(s)</p></div>
@@ -138,10 +168,17 @@
   <% if (registrations.length) { %>
   <div class="table-wrap"><table class="table"><thead><tr><th>Participant</th><th>Ticket</th><th>Registered</th><th>Full details</th></tr></thead><tbody id="participantRows">
     <% registrations.forEach((person) => { %>
-      <tr data-search="<%= `${person.participantName} ${person.participantEmail} ${person.participantPhone}`.toLowerCase() %>" data-ticket="<%= person.ticketCategoryName %>" data-date="<%= new Date(person.createdAt).toISOString().slice(0,10) %>">
+      <tr data-search="<%= `${person.participantName} ${person.participantEmail} ${person.participantPhone}`.toLowerCase() %>" data-ticket="<%= person.ticketCategoryName %>" data-date="<%= formatLocalDateInput(person.createdAt) %>">
         <td><strong><%= person.participantName %></strong><br/><a href="mailto:<%= person.participantEmail %>"><%= person.participantEmail %></a><% if (person.participantPhone) { %><br/><%= person.participantPhone %><% } %></td>
         <td><%= person.ticketCategoryName %></td><td><%= new Date(person.createdAt).toLocaleString('en-IN') %></td>
-        <td><details><summary><%= person.registrationId %></summary><dl><% person.responses.forEach((answer) => { %><dt><strong><%= answer.label %></strong></dt><dd><%= Array.isArray(answer.value) ? answer.value.join(', ') : answer.value %></dd><% }) %></dl></details></td>
+        <td>
+          <button class="btn btn-secondary btn-sm" type="button" data-open-participant="participant-<%= person._id %>">View details</button>
+          <dialog class="participant-dialog" id="participant-<%= person._id %>">
+            <div class="participant-dialog-head"><div><span class="home-eyebrow">PARTICIPANT DETAILS</span><h2><%= person.participantName %></h2><code><%= person.registrationId %></code></div><button class="btn btn-secondary btn-sm" type="button" data-close-dialog>Close</button></div>
+            <div class="participant-dialog-meta"><p><strong>Email</strong><br/><%= person.participantEmail || 'Not provided' %></p><p><strong>Phone</strong><br/><%= person.participantPhone || 'Not provided' %></p><p><strong>Ticket</strong><br/><%= person.ticketCategoryName %></p><p><strong>Registered</strong><br/><%= new Date(person.createdAt).toLocaleString('en-IN') %></p></div>
+            <h3>Form responses</h3><dl class="participant-response-list"><% person.responses.forEach((answer) => { %><dt><%= answer.label %></dt><dd><% if (answer.type === 'file' && answer.value?.filename) { %><a href="/events/<%= event._id %>/registrations/<%= person._id %>/files/<%= encodeURIComponent(answer.value.filename) %>"><%= answer.value.originalName %> · Download attachment</a><% } else { %><%= Array.isArray(answer.value) ? answer.value.join(', ') : answer.value %><% } %></dd><% }) %></dl>
+          </dialog>
+        </td>
       </tr>
     <% }) %>
   </tbody></table></div>
@@ -157,9 +194,11 @@
       row.hidden = !(row.dataset.search.includes(search.value.toLowerCase()) && (!ticket.value || row.dataset.ticket === ticket.value) && (!date.value || row.dataset.date === date.value));
     });
     [search, ticket, date].forEach((el) => { el?.addEventListener('input', filter); el?.addEventListener('change', filter); });
+    document.querySelectorAll('[data-open-participant]').forEach((button) => button.addEventListener('click', () => document.getElementById(button.dataset.openParticipant)?.showModal()));
+    document.querySelectorAll('[data-close-dialog]').forEach((button) => button.addEventListener('click', () => button.closest('dialog')?.close()));
     document.querySelectorAll('form').forEach((form) => form.addEventListener('submit', () => {
       const button = form.querySelector('button[type="submit"]');
-      if (button) { button.disabled = true; button.dataset.label = button.textContent; button.textContent = 'Working…'; }
+      if (button) { button.disabled = true; button.classList.add('is-loading'); button.setAttribute('aria-busy', 'true'); button.dataset.label = button.textContent; button.textContent = 'Working…'; }
     }));
   })();
 </script>

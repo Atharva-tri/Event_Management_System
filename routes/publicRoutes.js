@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const Event = require('../model/Event');
 const TicketCategory = require('../model/TicketCategory');
 const { resolveLandingPage } = require('../utils/landingDefaults');
@@ -9,30 +11,61 @@ const Organization = require('../model/Organization');
 const { validateSubmissionAgainstForm } = require('../utils/formBuilderUtils');
 const { sendRegistrationConfirmation } = require('../config/mailer');
 const crypto = require('crypto');
+const QRCode = require('qrcode');
+const formUpload = require('../config/formUpload');
+const { createTicketDownloadToken, verifyTicketDownloadToken } = require('../utils/ticketDownload');
 
 const router = express.Router();
 
-router.post('/:slug/register', async (req, res, next) => {
+function removeRegistrationUploads(files = []) {
+  files.forEach((file) => fs.unlink(path.join(formUpload.uploadDir, path.basename(file.filename)), () => {}));
+}
+
+function handleRegistrationUploads(req, res, next) {
+  formUpload.any()(req, res, (err) => {
+    if (err) req.uploadError = err.message || 'The attached file could not be uploaded.';
+    next();
+  });
+}
+
+router.post('/:slug/register', handleRegistrationUploads, async (req, res, next) => {
   let reservedEvent = false;
   let reservedTicket = false;
+  let keepUploadedFiles = false;
   let eventId;
   let ticketId;
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
     const event = await Event.findOne({ slug }).populate('organization', 'name isActive');
-    if (!event || event.status !== 'published' || event.isTakenDown || !event.organization?.isActive) {
+    if (!event || event.status !== 'published' || event.isTakenDown || event.organization?.isActive === false) {
+      removeRegistrationUploads(req.files);
       return res.status(404).render('public/not-found', { pageTitle: 'Event Not Found' });
     }
     eventId = event._id;
     const fields = resolveFormFields(event);
-    const submitted = req.body.fields || {};
-    const { errors, responses } = validateSubmissionAgainstForm(fields, submitted);
+    const submitted = { ...(req.body.fields || {}) };
+    const fileFields = new Set(fields.filter((field) => field.type === 'file').map((field) => field.fieldId));
+    const errors = req.uploadError ? [req.uploadError] : [];
+    for (const field of fields.filter((item) => item.type === 'file')) {
+      const matchingFiles = (req.files || []).filter((file) => file.fieldname === `fields[${field.fieldId}]`);
+      submitted[field.fieldId] = matchingFiles[0]
+        ? { filename: matchingFiles[0].filename, originalName: matchingFiles[0].originalname }
+        : null;
+      if (matchingFiles.length > 1) errors.push(`${field.label} accepts one file only.`);
+    }
+    if ((req.files || []).some((file) => {
+      const match = file.fieldname.match(/^fields\[([a-z0-9_]+)\]$/i);
+      return !match || !fileFields.has(match[1]);
+    })) errors.push('A file was attached to an unknown form field.');
+    const { errors: fieldErrors, responses } = validateSubmissionAgainstForm(fields, submitted);
+    errors.push(...fieldErrors);
     const ticket = await TicketCategory.findOne({ _id: req.body.ticketCategoryId, event: event._id });
     if (!ticket) errors.push('Please select a valid ticket category.');
     const currentTickets = await TicketCategory.find({ event: event._id }).sort({ createdAt: 1 }).lean();
     const availability = computeTicketAvailability(event, currentTickets);
     if (!availability.canRegister) errors.push(availability.stateMessage);
     if (errors.length) {
+      removeRegistrationUploads(req.files);
       return res.status(400).render('public/event-landing', {
         pageTitle: event.name, event: event.toObject(), organization: event.organization,
         landingPage: resolveLandingPage(event), isPreview: false, tickets: availability.categories,
@@ -78,13 +111,27 @@ router.post('/:slug/register', async (req, res, next) => {
     });
     reservedEvent = false;
     reservedTicket = false;
+    keepUploadedFiles = true;
     let emailSent = false;
     try { emailSent = await sendRegistrationConfirmation(registration, event); }
     catch (mailErr) { console.error('Registration confirmation email failed:', mailErr.message); }
-    return res.render('public/confirmation', { pageTitle: 'Registration confirmed', event, registration, emailSent });
+    let ticketQr = '';
+    try {
+      ticketQr = await QRCode.toDataURL(JSON.stringify({ event: event.slug, registrationId: registration.registrationId }), {
+        errorCorrectionLevel: 'M', margin: 1, width: 240,
+      });
+    } catch (qrErr) {
+      console.error('Registration ticket QR generation failed:', qrErr.message);
+    }
+    const ticketDownloadToken = createTicketDownloadToken(event.slug, registration.registrationId);
+    return res.render('public/confirmation', {
+      pageTitle: 'Registration confirmed', event, registration, emailSent, ticketQr,
+      ticketDownloadUrl: `/event/ticket/${encodeURIComponent(ticketDownloadToken)}.png`,
+    });
   } catch (err) {
     if (reservedTicket && ticketId) await TicketCategory.updateOne({ _id: ticketId }, { $inc: { registeredCount: -1 } }).catch(() => {});
     if (reservedEvent && eventId) await Event.updateOne({ _id: eventId }, { $inc: { registrationsCount: -1 } }).catch(() => {});
+    if (!keepUploadedFiles) removeRegistrationUploads(req.files);
     if (err.capacity && eventId) {
       const event = await Event.findById(eventId).lean();
       const organization = await Organization.findById(event.organization).lean();
@@ -101,6 +148,25 @@ router.post('/:slug/register', async (req, res, next) => {
   }
 });
 
+router.get('/ticket/:token.png', async (req, res, next) => {
+  try {
+    const token = String(req.params.token || '').replace(/\.png$/, '');
+    const ticket = verifyTicketDownloadToken(token);
+    if (!ticket) return res.status(404).send('Ticket download link is invalid or expired.');
+    const event = await Event.findOne({ slug: ticket.eventSlug }).select('_id').lean();
+    if (!event) return res.status(404).send('Ticket not found.');
+    const registration = await Registration.findOne({ registrationId: ticket.registrationId, event: event._id }).lean();
+    if (!registration) return res.status(404).send('Ticket not found.');
+    const png = await QRCode.toBuffer(JSON.stringify({ event: ticket.eventSlug, registrationId: registration.registrationId }), {
+      errorCorrectionLevel: 'M', margin: 1, width: 480, type: 'png',
+    });
+    res.type('png');
+    res.setHeader('Content-Disposition', `attachment; filename="${registration.registrationId}-ticket.png"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(png);
+  } catch (err) { return next(err); }
+});
+
 // GET /event/:slug -> Public landing page (no auth required)
 router.get('/:slug', async (req, res, next) => {
   try {
@@ -114,7 +180,7 @@ router.get('/:slug', async (req, res, next) => {
       event.status === 'draft' ||
       event.isTakenDown ||
       !event.organization ||
-      !event.organization.isActive
+      event.organization.isActive === false
     ) {
       return res.status(404).render('public/not-found', {
         pageTitle: 'Event Not Found',

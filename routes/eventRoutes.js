@@ -6,6 +6,10 @@ const Event = require('../model/Event');
 const TicketCategory = require('../model/TicketCategory');
 const Registration = require('../model/Registration');
 const upload = require('../config/upload');
+const formUpload = require('../config/formUpload');
+const { buildRegistrationCsv } = require('../utils/registrationCsv');
+const { formatLocalDateInput, formatUtcDateInput } = require('../utils/dateInput');
+const { uploadImage, deleteCloudinaryImage } = require('../config/cloudinary');
 const {
   requireAuth,
   requireOwnedEvent,
@@ -29,7 +33,12 @@ const EVENT_CATEGORIES = [
 ];
 
 function deleteStoredUpload(publicUrlPath) {
-  if (!publicUrlPath || !publicUrlPath.startsWith('/uploads/')) return;
+  if (!publicUrlPath) return;
+  if (publicUrlPath.startsWith('https://res.cloudinary.com/')) {
+    deleteCloudinaryImage(publicUrlPath).catch((err) => console.error('Cloudinary image deletion failed:', err.message));
+    return;
+  }
+  if (!publicUrlPath.startsWith('/uploads/')) return;
   const filename = path.basename(publicUrlPath);
   const fullPath = path.join(__dirname, '..', 'Public', 'uploads', filename);
   fs.unlink(fullPath, () => {});
@@ -37,10 +46,9 @@ function deleteStoredUpload(publicUrlPath) {
 
 function cleanupUploadedMedia(files) {
   if (!files) return;
-  ['banner', 'logo'].forEach((field) => {
-    if (files[field] && files[field][0]) {
-      deleteStoredUpload(`/uploads/${files[field][0].filename}`);
-    }
+  Object.values(files).flat().forEach((file) => {
+    if (file.public_id) deleteCloudinaryImage(file.secure_url).catch(() => {});
+    else if (file.filename) deleteStoredUpload(`/uploads/${file.filename}`);
   });
 }
 
@@ -48,9 +56,18 @@ function handleEventMediaUpload(req, res, next) {
   upload.fields([
     { name: 'banner', maxCount: 1 },
     { name: 'logo', maxCount: 1 },
-  ])(req, res, (err) => {
+    { name: 'images', maxCount: 5 },
+  ])(req, res, async (err) => {
     if (err) {
       req.uploadError = err.message || 'Failed to upload event media.';
+      return next();
+    }
+    try {
+      const folder = `eventflow/events/${req.params.id || 'new'}`;
+      for (const file of Object.values(req.files || {}).flat()) await uploadImage(file, folder);
+    } catch (uploadErr) {
+      req.uploadError = 'Cloudinary could not store the event image. Check the Cloudinary credentials and try again.';
+      cleanupUploadedMedia(req.files);
     }
     next();
   });
@@ -103,6 +120,7 @@ function validateEventInput(body) {
   const organizerDetails = (body.organizerDetails || '').trim();
   const contactEmail = (body.contactEmail || '').trim().toLowerCase();
   const contactPhone = (body.contactPhone || '').trim();
+  const promoVideoUrl = (body.promoVideoUrl || '').trim();
 
   if (name.length < 3 || name.length > 150) {
     errors.push('Event name must be between 3 and 150 characters.');
@@ -144,6 +162,11 @@ function validateEventInput(body) {
   if (!PHONE_REGEX.test(contactPhone)) {
     errors.push('Please enter a valid contact phone number.');
   }
+  if (promoVideoUrl) {
+    try {
+      if (!['http:', 'https:'].includes(new URL(promoVideoUrl).protocol)) throw new Error('Invalid protocol');
+    } catch (_err) { errors.push('Please enter a valid promotional video URL.'); }
+  }
 
   return {
     errors,
@@ -160,15 +183,9 @@ function validateEventInput(body) {
       organizerDetails,
       contactEmail,
       contactPhone,
+      promoVideoUrl,
     },
   };
-}
-
-function formatDateInput(dateValue) {
-  if (!dateValue) return '';
-  const d = new Date(dateValue);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toISOString().split('T')[0];
 }
 
 // All event management routes require authenticated organization
@@ -235,8 +252,10 @@ router.post('/', handleEventMediaUpload, async (req, res, next) => {
       organizerDetails: clean.organizerDetails,
       contactEmail: clean.contactEmail,
       contactPhone: clean.contactPhone,
-      banner: bannerFile ? `/uploads/${bannerFile.filename}` : '',
-      logo: logoFile ? `/uploads/${logoFile.filename}` : '',
+      banner: bannerFile ? bannerFile.secure_url : '',
+      logo: logoFile ? logoFile.secure_url : '',
+      images: (req.files?.images || []).map((file) => file.secure_url),
+      promoVideoUrl: clean.promoVideoUrl,
       status: 'draft',
     });
 
@@ -251,9 +270,14 @@ router.post('/', handleEventMediaUpload, async (req, res, next) => {
 // GET /events/:id/manage -> event hub and participant management
 router.get('/:id/manage', requireOwnedEvent, async (req, res, next) => {
   try {
-    const [registrations, ticketCategories] = await Promise.all([
+  const [registrations, ticketCategories, dailyRegistrations] = await Promise.all([
       Registration.find({ event: req.event._id }).sort({ createdAt: -1 }).lean(),
       TicketCategory.find({ event: req.event._id }).sort({ createdAt: 1 }).lean(),
+    Registration.aggregate([
+      { $match: { event: req.event._id } },
+      { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } }, count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]),
     ]);
     const totalCapacity = ticketCategories.reduce((sum, item) => sum + item.quantity, 0);
     res.render('events/manage', {
@@ -265,34 +289,37 @@ router.get('/:id/manage', requireOwnedEvent, async (req, res, next) => {
         remaining: Math.max(0, item.quantity - item.registeredCount),
       })),
       totalRegistrations: registrations.length,
+      registrationTimeline: dailyRegistrations,
       seatsRemaining: Math.max(
         0,
         (req.event.maxRegistrations > 0
           ? Math.min(totalCapacity, req.event.maxRegistrations)
           : totalCapacity) - registrations.length
       ),
+      formatLocalDateInput,
     });
   } catch (err) { next(err); }
 });
 
-function csvCell(value) {
-  const text = String(value == null ? '' : value);
-  return `"${text.replace(/"/g, '""')}"`;
-}
-
 router.get('/:id/export-csv', requireOwnedEvent, async (req, res, next) => {
   try {
     const registrations = await Registration.find({ event: req.event._id }).sort({ createdAt: 1 }).lean();
-    const headers = ['Registration ID', 'Name', 'Email', 'Phone', 'Ticket Category', 'Registered At'];
-    const responseHeaders = [...headers, ...new Set(registrations.flatMap((item) => item.responses.map((answer) => answer.label)))];
-    const rows = registrations.map((item) => {
-      const answers = Object.fromEntries(item.responses.map((answer) => [answer.label, Array.isArray(answer.value) ? answer.value.join('; ') : answer.value]));
-      return [item.registrationId, item.participantName, item.participantEmail, item.participantPhone, item.ticketCategoryName, item.createdAt.toISOString(), ...responseHeaders.slice(headers.length).map((label) => answers[label] || '')];
-    });
-    const csv = [responseHeaders, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    const csv = buildRegistrationCsv(registrations);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${req.event.slug}-participants.csv"`);
+    res.setHeader('Cache-Control', 'private, no-store');
     return res.send(`\uFEFF${csv}`);
+  } catch (err) { return next(err); }
+});
+
+router.get('/:id/registrations/:registrationId/files/:filename', requireOwnedEvent, async (req, res, next) => {
+  try {
+    const filename = path.basename(req.params.filename);
+    const registration = await Registration.findOne({ _id: req.params.registrationId, event: req.event._id }).lean();
+    const attachment = registration?.responses.find((item) => item.type === 'file' && item.value?.filename === filename);
+    if (!attachment) return res.status(404).send('Attachment not found.');
+    const fullPath = path.join(formUpload.uploadDir, filename);
+    return res.download(fullPath, path.basename(attachment.value.originalName || 'attachment'));
   } catch (err) { return next(err); }
 });
 
@@ -309,7 +336,7 @@ router.get('/:id/edit', requireOwnedEvent, (req, res) => {
       name: ev.name,
       category: ev.category,
       description: ev.description,
-      date: formatDateInput(ev.date),
+      date: formatUtcDateInput(ev.date),
       startTime: ev.startTime,
       endTime: ev.endTime,
       mode: ev.mode,
@@ -320,6 +347,8 @@ router.get('/:id/edit', requireOwnedEvent, (req, res) => {
       banner: ev.banner,
       logo: ev.logo,
       slug: ev.slug,
+      images: ev.images || [],
+      promoVideoUrl: ev.promoVideoUrl || '',
     },
   });
 });
@@ -346,6 +375,8 @@ router.post('/:id/edit', requireOwnedEvent, handleEventMediaUpload, async (req, 
           date: clean.dateInput,
           banner: ev.banner,
           logo: ev.logo,
+          images: ev.images || [],
+          promoVideoUrl: ev.promoVideoUrl || '',
           slug: ev.slug,
         },
       });
@@ -356,11 +387,11 @@ router.post('/:id/edit', requireOwnedEvent, handleEventMediaUpload, async (req, 
 
     if (bannerFile) {
       deleteStoredUpload(ev.banner);
-      ev.banner = `/uploads/${bannerFile.filename}`;
+      ev.banner = bannerFile.secure_url;
     }
     if (logoFile) {
       deleteStoredUpload(ev.logo);
-      ev.logo = `/uploads/${logoFile.filename}`;
+      ev.logo = logoFile.secure_url;
     }
 
     ev.name = clean.name;
@@ -374,6 +405,8 @@ router.post('/:id/edit', requireOwnedEvent, handleEventMediaUpload, async (req, 
     ev.organizerDetails = clean.organizerDetails;
     ev.contactEmail = clean.contactEmail;
     ev.contactPhone = clean.contactPhone;
+    ev.promoVideoUrl = clean.promoVideoUrl;
+    ev.images = [...(ev.images || []), ...(req.files?.images || []).map((file) => file.secure_url)];
 
     await ev.save();
     setFlash(req, 'success', `Event "${ev.name}" updated successfully.`);
@@ -424,9 +457,14 @@ router.post('/:id/delete', requireOwnedEvent, async (req, res, next) => {
     const ev = req.event;
     deleteStoredUpload(ev.banner);
     deleteStoredUpload(ev.logo);
+    (ev.images || []).forEach(deleteStoredUpload);
     if (ev.landingPage?.hero?.bannerImage) {
       deleteStoredUpload(ev.landingPage.hero.bannerImage);
     }
+    const registrations = await Registration.find({ event: ev._id }).select('responses').lean();
+    registrations.flatMap((registration) => registration.responses || [])
+      .filter((response) => response.type === 'file' && response.value?.filename)
+      .forEach((response) => fs.unlink(path.join(formUpload.uploadDir, path.basename(response.value.filename)), () => {}));
     await Promise.all([
       TicketCategory.deleteMany({ event: ev._id, organization: req.org._id }),
       Registration.deleteMany({ event: ev._id, organization: req.org._id }),

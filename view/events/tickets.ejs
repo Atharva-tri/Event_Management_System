@@ -1,6 +1,6 @@
 <%- include('../partials/head', { pageTitle }) %>
 
-<div class="section-header" style="margin-bottom: 1.25rem;">
+<div class="section-header page-intro" style="margin-bottom: 1.25rem;">
   <div>
     <h1 style="margin: 0; font-size: 1.6rem;">Ticket Categories &amp; Capacity</h1>
     <p class="text-muted text-sm" style="margin: 0.25rem 0 0;">
@@ -12,6 +12,8 @@
     <a href="/events/<%= event._id %>/preview#register-section" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Preview Tickets</a>
   </div>
 </div>
+
+<%- include('../partials/event-setup-steps', { eventId: event._id, currentStep: 'tickets' }) %>
 
 <% if (errors && errors.length > 0) { %>
   <div class="alert alert-error" role="alert">
@@ -41,10 +43,16 @@
   </div>
 </section>
 
+<section class="capacity-note" aria-label="How ticket availability works">
+  <span class="capacity-note-mark" aria-hidden="true">↗</span>
+  <div><strong>Capacity stays in sync as people register.</strong><p>Each ticket has its own seat count. The event-wide limit can add a smaller overall cap. Once either limit is reached, that option closes automatically.</p></div>
+  <span class="badge badge-primary">Free registration</span>
+</section>
+
 <div class="builder-grid">
   <!-- Left Column: Event Window Settings + Add Category -->
   <div class="stack-lg">
-    <section class="card">
+    <section class="card form-card">
       <h2 class="form-section-title" style="margin-top: 0;">Registration Limit &amp; Dates</h2>
       <form action="/events/<%= event._id %>/tickets/settings" method="POST">
         <div class="form-group">
@@ -90,7 +98,7 @@
       </form>
     </section>
 
-    <section class="card">
+    <section class="card form-card">
       <h2 class="form-section-title" style="margin-top: 0;">Add Ticket Category</h2>
       <div class="preset-grid" style="margin-bottom: 0.9rem;">
         <button type="button" class="btn btn-secondary btn-sm" data-ticket-preset="General" data-ticket-desc="Standard free entry pass">+ General</button>

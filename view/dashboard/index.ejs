@@ -20,7 +20,8 @@
 <section class="card dashboard-header">
   <div class="org-profile-card">
     <% if (org.logo) { %>
-      <img src="<%= org.logo %>" alt="<%= org.name %> logo" class="org-logo-lg" />
+      <img src="<%= org.logo %>" alt="<%= org.name %> logo" class="org-logo-lg" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid'" />
+      <div class="org-logo-fallback" style="display:none;"><%= org.name.charAt(0).toUpperCase() %></div>
     <% } else { %>
       <div class="org-logo-fallback"><%= org.name.charAt(0).toUpperCase() %></div>
     <% } %>
@@ -33,8 +34,28 @@
     </div>
   </div>
   <div class="actions-row">
+    <form action="/dashboard/logo" method="POST" enctype="multipart/form-data" class="org-logo-upload-form">
+      <label class="btn btn-secondary" for="organizationLogo">Change logo</label>
+      <input id="organizationLogo" name="logo" type="file" accept="image/jpeg,image/png,image/webp,image/gif" required />
+      <button class="btn btn-secondary" type="submit">Upload logo</button>
+    </form>
     <a href="/events/new" class="btn btn-primary">+ Create Event</a>
   </div>
+</section>
+
+<section class="dashboard-journey" aria-labelledby="journey-title">
+  <div class="dashboard-journey-intro">
+    <span class="eyebrow">Your event workspace</span>
+    <h2 id="journey-title">From first idea to a full room</h2>
+    <p>Build a clear path for guests: shape the event, make the page yours, then open registration and follow every response here.</p>
+  </div>
+  <ol class="journey-steps">
+    <li><span>01</span><div><strong>Tell the story</strong><small>Add the date, venue, and event details.</small></div></li>
+    <li><span>02</span><div><strong>Make it yours</strong><small>Choose a theme and arrange your page sections.</small></div></li>
+    <li><span>03</span><div><strong>Set the guest list</strong><small>Pick the questions and ticket capacity.</small></div></li>
+    <li><span>04</span><div><strong>Share &amp; welcome</strong><small>Publish your page and track registrations.</small></div></li>
+  </ol>
+  <a href="/events/new" class="btn btn-primary">Start an event <span aria-hidden="true">&rarr;</span></a>
 </section>
 
 <section class="grid grid-3" style="margin-bottom: 1.5rem;">
@@ -53,6 +74,12 @@
     <span class="stat-value"><%= stats.totalRegistrations %></span>
     <span class="stat-sub">Across all organization events</span>
   </div>
+</section>
+
+<section class="dashboard-insight" aria-label="Dashboard guidance">
+  <span class="dashboard-insight-icon" aria-hidden="true">✦</span>
+  <div><strong>Your event details travel together.</strong><p>When you update a page, form, or ticket limit, those changes flow through to the public registration experience.</p></div>
+  <a href="/help">Explore the event guide <span aria-hidden="true">→</span></a>
 </section>
 
 <div class="stack-lg">

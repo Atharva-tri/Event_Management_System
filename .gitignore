@@ -1,5 +1,8 @@
 # Dependencies
 node_modules/
+.mongo-data/
+.mongo-e2e-data/
+PrivateUploads/*
 
 # Environment variables & secrets
 .env
@@ -15,3 +18,4 @@ Public/uploads/*
 npm-debug.log*
 .DS_Store
 Thumbs.db
+/demo_video.mp4

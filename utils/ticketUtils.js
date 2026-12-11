@@ -60,7 +60,7 @@ function computeTicketAvailability(event, ticketCategories, now = new Date()) {
       month: 'short',
       year: 'numeric',
     })}.`;
-  } else if (end && now > end) {
+  } else if (end && now >= end) {
     registrationState = 'ended';
     stateMessage = 'Registration deadline has passed.';
   } else if (eventRemaining <= 0) {

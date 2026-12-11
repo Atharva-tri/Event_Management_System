@@ -11,6 +11,7 @@ const FIELD_TYPES = [
   { value: 'radio', label: 'Radio Buttons', hasOptions: true },
   { value: 'checkbox', label: 'Checkboxes', hasOptions: true },
   { value: 'date', label: 'Date', hasOptions: false },
+  { value: 'file', label: 'File Upload', hasOptions: false },
 ];
 
 const OPTION_FIELD_TYPES = new Set(['dropdown', 'radio', 'checkbox']);
@@ -206,6 +207,15 @@ function validateSubmissionAgainstForm(formFields, submittedFieldsObj = {}) {
     const rawVal = submittedFieldsObj[field.fieldId];
     let cleanValue;
 
+    if (field.type === 'file') {
+      cleanValue = rawVal && typeof rawVal === 'object' && rawVal.filename
+        ? { filename: String(rawVal.filename), originalName: String(rawVal.originalName || 'attachment') }
+        : null;
+      if (field.required && !cleanValue) errors.push(`${field.label} is required.`);
+      responses.push({ fieldId: field.fieldId, label: field.label, type: field.type, value: cleanValue });
+      continue;
+    }
+
     if (field.type === 'checkbox') {
       const arr = Array.isArray(rawVal)
         ? rawVal
@@ -226,7 +236,9 @@ function validateSubmissionAgainstForm(formFields, submittedFieldsObj = {}) {
       if (field.required && !cleanValue) {
         errors.push(`${field.label} is required.`);
       } else if (cleanValue) {
-        if (field.type === 'email' && !EMAIL_REGEX.test(cleanValue)) {
+        if (field.type === 'file') {
+          // The uploaded file path is supplied by the upload middleware.
+        } else if (field.type === 'email' && !EMAIL_REGEX.test(cleanValue)) {
           errors.push(`${field.label} must be a valid email address.`);
         } else if (field.type === 'phone' && !PHONE_REGEX.test(cleanValue)) {
           errors.push(`${field.label} must be a valid phone number.`);

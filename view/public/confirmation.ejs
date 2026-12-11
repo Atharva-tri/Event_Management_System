@@ -1,11 +1,24 @@
 <%- include('../partials/head', { pageTitle }) %>
-<section class="card" style="max-width:680px;margin:2rem auto;text-align:center;padding:2.5rem 1.5rem">
+<section class="confirmation-card">
+  <div class="confirmation-check" aria-hidden="true">✓</div>
   <span class="badge badge-success">Registration confirmed</span>
+  <p class="eyebrow">You’re on the guest list</p>
   <h1><%= event.name %></h1>
-  <p>Thank you, <strong><%= registration.participantName %></strong>. Your seat is reserved.</p>
-  <p>Ticket: <strong><%= registration.ticketCategoryName %></strong></p>
-  <p>Confirmation ID: <code><%= registration.registrationId %></code></p>
-  <% if (emailSent) { %><p>Confirmation details were sent to <%= registration.participantEmail %>.</p><% } else { %><p>Keep your confirmation ID for your records.</p><% } %>
-  <a class="btn btn-primary" href="/event/<%= event.slug %>">Return to event</a>
+  <p class="confirmation-thanks">Thank you, <strong><%= registration.participantName %></strong>. Your seat is reserved and your event details are ready below.</p>
+  <div class="confirmation-details">
+    <div><span>Ticket</span><strong><%= registration.ticketCategoryName %></strong></div>
+    <div><span>Confirmation ID</span><strong><code><%= registration.registrationId %></code></strong></div>
+    <div><span>Registered as</span><strong><%= registration.participantEmail %></strong></div>
+  </div>
+  <div class="confirmation-ticket">
+    <img src="<%= ticketQr %>" alt="QR code ticket for <%= registration.registrationId %>" width="180" height="180"/>
+    <div><strong>Save your ticket</strong><p>Keep the QR code and confirmation ID handy for event check-in.</p><a class="btn btn-secondary btn-sm" href="<%= ticketDownloadUrl %>">Download QR ticket</a></div>
+  </div>
+  <section class="confirmation-next" aria-label="What to do next">
+    <h2>What happens next?</h2>
+    <div><p><strong>Keep your confirmation ID</strong><br/>It helps the organizer find your registration quickly.</p><p><strong>Save your QR ticket</strong><br/>Bring it with you so the event team can check you in.</p><p><strong>Watch your inbox</strong><br/>Look for event details and updates from the organizer.</p></div>
+  </section>
+  <p class="confirmation-email"><% if (emailSent) { %>Confirmation details were sent to <strong><%= registration.participantEmail %></strong>.<% } else { %>Keep this page or save your confirmation ID for your records.<% } %></p>
+  <a class="btn btn-primary" href="/event/<%= event.slug %>">Return to event page</a>
 </section>
 <%- include('../partials/footer') %>

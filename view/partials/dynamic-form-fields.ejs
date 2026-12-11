@@ -76,6 +76,10 @@
       </div>
 
     <% } else { %>
+      <% if (field.type === 'file') { %>
+      <input type="file" id="<%= inputId %>" name="<%= inputName %>" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.webp" <%= field.required ? 'required' : '' %> />
+      <span class="form-hint">PDF, JPG, PNG, or WEBP. Maximum 5 MB.</span>
+    <% } else { %>
       <%
         const htmlType =
           field.type === 'email'
@@ -101,6 +105,7 @@
         <%= field.type === 'number' && v.min !== null && v.min !== undefined ? `min="${v.min}"` : '' %>
         <%= field.type === 'number' && v.max !== null && v.max !== undefined ? `max="${v.max}"` : '' %>
       />
+      <% } %>
     <% } %>
 
     <span class="field-error" data-dyn-error="<%= field.fieldId %>"></span>

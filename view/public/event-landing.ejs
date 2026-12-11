@@ -4,13 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><%= pageTitle %></title>
-  <link rel="stylesheet" href="/css/style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;family=Mulish:ital,wght@0,200..1000;1,200..1000&amp;family=Oswald:wght@200..700&amp;family=Playfair+Display:wght@600;700&amp;family=Poppins:wght@400;500;600;700&amp;display=swap"
     rel="stylesheet"
   />
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/motion.js?v=3" defer></script>
 </head>
 <%
   const theme = landingPage.theme || {};
@@ -36,11 +37,11 @@
 <body
   class="lp-root lp-template-<%= landingPage.template || 'classic' %>"
   style="
-    --lp-primary: <%= theme.primaryColor || '#4f46e5' %>;
-    --lp-accent: <%= theme.accentColor || '#0ea5e9' %>;
-    --lp-bg: <%= theme.backgroundColor || '#f8fafc' %>;
-    --lp-text: <%= theme.textColor || '#0f172a' %>;
-    --lp-font: <%= theme.fontFamily || 'Inter, system-ui, sans-serif' %>;
+    --lp-primary: <%= theme.primaryColor || '#14213d' %>;
+    --lp-accent: <%= theme.accentColor || '#995b00' %>;
+    --lp-bg: <%= theme.backgroundColor || '#e5e5e5' %>;
+    --lp-text: <%= theme.textColor || '#14213d' %>;
+    --lp-font: <%= theme.fontFamily || "'Oswald', system-ui, sans-serif" %>;
     --lp-btn-radius: <%= btnRadius %>;
   "
 >
@@ -140,6 +141,13 @@
   </header>
 
   <main class="container lp-main">
+    <% if ((event.images && event.images.length) || event.promoVideoUrl) { %>
+      <section class="lp-section-card">
+        <h2 class="lp-section-title">Event Media</h2>
+        <% if (event.images && event.images.length) { %><div class="event-image-gallery"><% event.images.forEach((src) => { %><img src="<%= src %>" alt="<%= event.name %> gallery image" loading="lazy"/><% }) %></div><% } %>
+        <% if (event.promoVideoUrl) { %><a class="lp-btn lp-btn-outline" href="<%= event.promoVideoUrl %>" target="_blank" rel="noopener noreferrer">Watch event introduction <span aria-hidden="true">↗</span></a><% } %>
+      </section>
+    <% } %>
     <% activeSections.sort((a, b) => (a.order || 0) - (b.order || 0)).forEach((sec) => { const c = sec.content || {}; %>
       <section class="lp-section-card" data-section-type="<%= sec.type %>">
         <h2 class="lp-section-title"><%= sec.title %></h2>
@@ -255,6 +263,12 @@
       </section>
     <% }) %>
 
+    <section class="visitor-ready" aria-label="Registration information">
+      <span class="home-eyebrow">A SIMPLE WAY TO JOIN</span>
+      <h2>Save your spot in a few clear steps.</h2>
+      <div class="visitor-ready-grid"><p><strong>01 · Pick your pass</strong><br/>Choose the ticket that fits your plans while seats are available.</p><p><strong>02 · Share your details</strong><br/>Answer the event questions so the organizer can prepare for you.</p><p><strong>03 · Keep your confirmation</strong><br/>Your registration ID and ticket details appear as soon as you finish.</p></div>
+    </section>
+
     <section id="register-section" class="lp-section-card lp-register-box">
       <h2 class="lp-section-title">Event Registration</h2>
       <%
@@ -298,6 +312,7 @@
         id="publicRegisterForm"
         action="<%= isPreview ? '#' : `/event/${event.slug}/register` %>"
         method="POST"
+        enctype="multipart/form-data"
         novalidate
       >
         <% if (avail.categories && avail.categories.length > 0) { %>
@@ -351,7 +366,8 @@
 
   <footer class="lp-footer">
     <div class="container">
-      Hosted by <strong><%= organization ? organization.name : event.organizerDetails %></strong> &bull; Powered by EventFlow
+      Hosted by <strong><%= organization ? organization.name : event.organizerDetails %></strong> &bull;
+      <span class="lp-platform-brand"><span class="brand-mark brand-mark-small"><img src="/image/logo-mark.png" alt="" aria-hidden="true" /></span> Powered by Eventova</span>
     </div>
   </footer>
 
@@ -436,6 +452,9 @@
           const submitButton = form.querySelector('button[type="submit"]');
           if (submitButton) {
             submitButton.disabled = true;
+            submitButton.classList.add('is-loading');
+            submitButton.setAttribute('aria-busy', 'true');
+            submitButton.setAttribute('aria-label', 'Submitting registration');
             submitButton.textContent = 'Submitting…';
           }
         }

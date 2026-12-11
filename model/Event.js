@@ -32,6 +32,7 @@ const formFieldSchema = new mongoose.Schema(
         'radio',
         'checkbox',
         'date',
+        'file',
       ],
       required: true,
     },
@@ -130,6 +131,8 @@ const eventSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    images: { type: [String], default: [] },
+    promoVideoUrl: { type: String, trim: true, default: '' },
     status: {
       type: String,
       enum: ['draft', 'published', 'closed', 'cancelled'],
@@ -161,11 +164,11 @@ const eventSchema = new mongoose.Schema(
         default: 'classic',
       },
       theme: {
-        primaryColor: { type: String, default: '#4f46e5' },
-        accentColor: { type: String, default: '#0ea5e9' },
-        backgroundColor: { type: String, default: '#f8fafc' },
-        textColor: { type: String, default: '#0f172a' },
-        fontFamily: { type: String, default: 'Inter, system-ui, sans-serif' },
+        primaryColor: { type: String, default: '#14213d' },
+        accentColor: { type: String, default: '#995b00' },
+        backgroundColor: { type: String, default: '#e5e5e5' },
+        textColor: { type: String, default: '#14213d' },
+        fontFamily: { type: String, default: "'Oswald', system-ui, sans-serif" },
         buttonStyle: {
           type: String,
           enum: ['rounded', 'pill', 'square'],

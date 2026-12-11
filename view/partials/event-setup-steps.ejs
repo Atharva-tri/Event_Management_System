@@ -1,0 +1,35 @@
+<%
+  const setupSteps = [
+    { key: 'details', label: 'Event details', note: 'Basics & media', href: (id) => `/events/${id}/edit` },
+    { key: 'landing', label: 'Landing page', note: 'Theme & sections', href: (id) => `/events/${id}/builder` },
+    { key: 'form', label: 'Registration form', note: 'Questions & fields', href: (id) => `/events/${id}/form-builder` },
+    { key: 'tickets', label: 'Tickets', note: 'Capacity & dates', href: (id) => `/events/${id}/tickets` },
+    { key: 'publish', label: 'Publish', note: 'Share & manage', href: (id) => `/events/${id}/manage` },
+  ];
+  const activeStepIndex = setupSteps.findIndex((step) => step.key === currentStep);
+%>
+<nav class="event-setup-flow" aria-label="Event setup progress">
+  <ol class="event-setup-steps">
+    <% setupSteps.forEach((step, index) => {
+      const isCurrent = step.key === currentStep;
+      const isComplete = index < activeStepIndex;
+      const isLocked = !eventId && index > 0;
+      const stepHref = eventId ? step.href(eventId) : index === 0 ? '/events/new' : '';
+      const stepClass = isCurrent ? 'is-current' : isComplete ? 'is-complete' : isLocked ? 'is-locked' : '';
+    %>
+      <li class="event-setup-step <%= stepClass %>">
+        <% if (stepHref) { %>
+          <a href="<%= stepHref %>" <%= isCurrent ? 'aria-current="step"' : '' %>>
+        <% } else { %>
+          <span aria-disabled="true">
+        <% } %>
+          <span class="event-setup-step-number"><%= index + 1 %></span>
+          <span class="event-setup-step-copy"><strong><%= step.label %></strong><small><%= step.note %></small></span>
+        <% if (stepHref) { %></a><% } else { %></span><% } %>
+      </li>
+    <% }) %>
+  </ol>
+  <p class="event-setup-hint">
+    <%= eventId ? 'Move between steps any time. Changes stay tied to this event.' : 'Create the event first; the landing page, form, and ticket steps unlock right after.' %>
+  </p>
+</nav>

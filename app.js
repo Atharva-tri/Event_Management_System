@@ -13,6 +13,9 @@ const builderRoutes = require('./routes/builderRoutes');
 const formBuilderRoutes = require('./routes/formBuilderRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
 const publicRoutes = require('./routes/publicRoutes');
+const discoveryRoutes = require('./routes/discoveryRoutes');
+const adminRoutes = require('./routes/adminRoutes');
+const { getPublicEventCards } = require('./utils/publicEventDiscovery');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -26,6 +29,7 @@ if (!process.env.SESSION_SECRET) {
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'view'));
 app.use(express.static(path.join(__dirname, 'Public')));
+app.use('/vendor/chartjs', express.static(path.join(__dirname, 'node_modules', 'chart.js', 'dist')));
 
 // Body parsers
 app.use(express.urlencoded({ extended: true }));
@@ -58,16 +62,25 @@ app.use(
 // Shared template locals & one-time flash messages
 app.use((req, res, next) => {
   res.locals.currentOrg = req.session.org || null;
+  res.locals.currentPath = req.path;
   res.locals.flash = req.session.flash || null;
   delete req.session.flash;
   next();
 });
 
 // Routes
-app.get('/', (_req, res) => {
-  res.render('index');
+app.get('/', async (_req, res, next) => {
+  try {
+    // Include all published upcoming events. The card badge communicates whether
+    // registration is open, upcoming, sold out, or closed.
+    const events = await getPublicEventCards({ includePast: true });
+    return res.render('index', { featuredEvents: events.slice(0, 6) });
+  } catch (err) {
+    return next(err);
+  }
 });
 
+app.use('/discover', discoveryRoutes);
 app.use('/', authRoutes);
 app.use('/dashboard', dashboardRoutes);
 app.use('/events', eventRoutes);
@@ -75,6 +88,7 @@ app.use('/events', builderRoutes);
 app.use('/events', formBuilderRoutes);
 app.use('/events', ticketRoutes);
 app.use('/event', publicRoutes);
+app.use('/admin', adminRoutes);
 
 app.get('/health', (_req, res) => {
   const readyState = mongoose.connection.readyState;
