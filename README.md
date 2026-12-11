@@ -101,3 +101,4 @@ For the platform-admin account, generate a bcrypt hash without putting a plainte
 ## Environment variables
 
 See `.env.example` for the supported configuration.
+Demo video Link : https://www.youtube.com/watch?v=Y_tw5m811D8
